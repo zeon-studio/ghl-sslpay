@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+
+export async function GET() {
+  try {
+    const base = process.env.GHL_BASE_URL || "https://marketplace.gohighlevel.com";
+    const redirectUri = process.env.GHL_REDIRECT_URI || `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/callback`;
+    const clientId = process.env.GHL_CLIENT_ID;
+
+    if (!clientId) {
+      return NextResponse.json({ error: "Missing GHL_CLIENT_ID environment variable" }, { status: 500 });
+    }
+
+    const scopes = [
+      "payments/custom-provider.readonly",
+      "payments/custom-provider.write",
+    ].join(" ");
+
+    const state = crypto.randomUUID();
+
+    const versionId = clientId.split("-")[0];
+
+    const params = new URLSearchParams({
+      response_type: "code",
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      scope: scopes,
+      state,
+      version_id: versionId,
+    });
+
+    const authUrl = `${base}/oauth/chooselocation?${params.toString()}`;
+    const response = NextResponse.redirect(authUrl);
+
+    // Save CSRF state token in cookie
+    response.cookies.set("ghl_oauth_state", state, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 10, // 10 minutes
+      path: "/",
+    });
+
+    return response;
+  } catch (err: unknown) {
+    console.error("GHL OAuth initiation error:", err);
+    return NextResponse.json({ error: "Failed to initiate OAuth flow" }, { status: 500 });
+  }
+}

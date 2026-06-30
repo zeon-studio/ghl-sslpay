@@ -1,0 +1,79 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model LocationProvider {
+  id                    Int      @id @default(autoincrement())
+  locationId            String   @unique
+  ghlAccessToken        String
+  ghlRefreshToken       String
+  ghlTokenExpiresAt     DateTime
+  sslczStoreId          String
+  sslczStorePasswordEnc String   // AES-256-GCM ciphertext, never store plaintext
+  sslczEnvironment      String   @default("sandbox") // "sandbox" | "live"
+  providerType          String   @default("OneTime") // "OneTime" | "Recurring" | "SaaSMode"
+  liveApiKey            String   // middleware-generated, used to authenticate queryUrl calls
+  livePublishableKey    String
+  testApiKey            String
+  testPublishableKey    String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  transactions  Transaction[]
+  subscriptions Subscription[]
+}
+
+model Transaction {
+  id               Int      @id @default(autoincrement())
+  locationId       String
+  tranId           String   @unique   // your generated tran_id sent to SSLCommerz
+  valId            String?            // SSLCommerz val_id once available
+  ghlOrderId       String?
+  ghlTransactionId String?
+  amount           Decimal  @db.Decimal(10, 2)
+  currency         String   @default("BDT")
+  status           String   @default("PENDING") // PENDING | VALID | FAILED | CANCELLED
+  cardType         String?
+  bankTranId       String?
+  rawGatewayPayload Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  provider LocationProvider @relation(fields: [locationId], references: [locationId])
+
+  @@index([locationId])
+}
+
+model Subscription {
+  id                Int      @id @default(autoincrement())
+  locationId        String
+  ghlSubscriptionId String   @unique
+  pattern           String   // "ghl_manual" | "tokenized_off_session" | "saas_mode"
+  status            String   @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  nextChargeAt      DateTime?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  provider LocationProvider @relation(fields: [locationId], references: [locationId])
+
+  @@index([locationId])
+}
+
+model WebhookLog {
+  id          Int      @id @default(autoincrement())
+  source      String   // "ghl_query" | "sslcz_ipn" | "sslcz_success" | "sslcz_fail" | "sslcz_cancel"
+  locationId  String?
+  tranId      String?
+  payload     Json
+  processed   Boolean  @default(false)
+  error       String?
+  createdAt   DateTime @default(now())
+}

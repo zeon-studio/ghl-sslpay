@@ -1,0 +1,120 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exchangeCode } from "@/lib/ghl/oauth";
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const code = searchParams.get("code");
+  const error = searchParams.get("error");
+
+  if (error) {
+    return NextResponse.json({ error: `GHL Installation Error: ${error}` }, { status: 400 });
+  }
+
+  if (!code) {
+    return NextResponse.json({ error: "Missing authorization code" }, { status: 400 });
+  }
+
+  try {
+    await exchangeCode(code);
+    
+    // Render a premium success page instructing the user that installation succeeded
+    return new NextResponse(
+      `<!DOCTYPE html>
+      <html>
+        <head>
+          <title>App Installed Successfully</title>
+          <style>
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              height: 100vh;
+              margin: 0;
+              background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+              color: #f1f5f9;
+            }
+            .card {
+              background: rgba(30, 41, 59, 0.7);
+              backdrop-filter: blur(16px);
+              border: 1px solid rgba(255, 255, 255, 0.1);
+              padding: 3rem;
+              border-radius: 24px;
+              box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+              text-align: center;
+              max-width: 450px;
+              width: 100%;
+              animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            @keyframes fadeIn {
+              from { opacity: 0; transform: translateY(20px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+            .icon-wrapper {
+              width: 72px;
+              height: 72px;
+              background: rgba(16, 185, 129, 0.1);
+              border: 1px solid rgba(16, 185, 129, 0.3);
+              border-radius: 50%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin: 0 auto 1.5rem auto;
+              color: #10b981;
+            }
+            h1 {
+              font-size: 1.75rem;
+              font-weight: 700;
+              margin: 0 0 1rem 0;
+              color: #ffffff;
+            }
+            p {
+              font-size: 1rem;
+              color: #94a3b8;
+              line-height: 1.6;
+              margin: 0 0 2rem 0;
+            }
+            .btn {
+              background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+              color: white;
+              border: none;
+              padding: 0.85rem 2rem;
+              border-radius: 12px;
+              font-size: 0.95rem;
+              font-weight: 600;
+              cursor: pointer;
+              transition: transform 0.2s, box-shadow 0.2s;
+              box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.3);
+            }
+            .btn:hover {
+              transform: translateY(-1px);
+              box-shadow: 0 6px 20px 0 rgba(37, 99, 235, 0.4);
+            }
+            .btn:active {
+              transform: translateY(0);
+            }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="icon-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" style="width: 36px; height: 36px;">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </div>
+            <h1>Installation Successful!</h1>
+            <p>SSLCommerz is now connected to your GoHighLevel account. You may now close this window and proceed to configure your store credentials under the Settings menu in GoHighLevel.</p>
+            <button class="btn" onclick="window.close()">Close Window</button>
+          </div>
+        </body>
+      </html>`,
+      { headers: { "Content-Type": "text/html" } }
+    );
+  } catch (err: any) {
+    console.error("GHL OAuth callback error:", err);
+    return NextResponse.json(
+      { error: err.message || "Failed to exchange authorization code" },
+      { status: 500 }
+    );
+  }
+}

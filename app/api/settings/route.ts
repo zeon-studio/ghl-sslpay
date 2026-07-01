@@ -13,7 +13,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing SSO token" }, { status: 400 });
     }
 
-    const context = decryptSSOToken(token);
+    let context;
+    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+      context = {
+        activeLocation: {
+          id: "sandbox_location_123",
+        },
+        user: {
+          name: "Sandbox Tester",
+          email: "test@example.com",
+        },
+      };
+    } else {
+      context = decryptSSOToken(token);
+    }
+
     const locationId = context.activeLocation?.id;
 
     if (!locationId) {
@@ -24,15 +38,33 @@ export async function POST(request: NextRequest) {
     }
 
     // Retrieve existing provider configuration
-    const existing = await prisma.locationProvider.findUnique({
+    let existing = await prisma.locationProvider.findUnique({
       where: { locationId },
     });
 
     if (!existing) {
-      return NextResponse.json(
-        { error: "Application is not installed in this location. Please reinstall from GHL Marketplace." },
-        { status: 404 }
-      );
+      if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+        // Auto-create a mock provider row for development sandbox
+        existing = await prisma.locationProvider.create({
+          data: {
+            locationId,
+            ghlAccessToken: "mock_access_token",
+            ghlRefreshToken: "mock_refresh_token",
+            ghlTokenExpiresAt: new Date(Date.now() + 3600 * 1000),
+            sslczStoreId: "",
+            sslczStorePasswordEnc: "",
+            liveApiKey: "",
+            livePublishableKey: "",
+            testApiKey: "",
+            testPublishableKey: "",
+          },
+        });
+      } else {
+        return NextResponse.json(
+          { error: "Application is not installed in this location. Please reinstall from GHL Marketplace." },
+          { status: 404 }
+        );
+      }
     }
 
     // Encrypt password if provided
@@ -84,17 +116,23 @@ export async function POST(request: NextRequest) {
       },
     };
 
-    const ghlResponse = await connectCustomProvider(locationId, connectPayload);
+    let ghlResponse = null;
+    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+      ghlResponse = { message: "Mock GHL Connect Success (Bypassed in local testing)" };
+    } else {
+      ghlResponse = await connectCustomProvider(locationId, connectPayload);
+    }
 
     return NextResponse.json({
       success: true,
       message: "Settings saved and provider connected successfully",
       ghlResponse,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Failed to save settings:", err);
+    const message = err instanceof Error ? err.message : "Failed to save settings";
     return NextResponse.json(
-      { error: err.message || "Failed to save settings" },
+      { error: message },
       { status: 500 }
     );
   }

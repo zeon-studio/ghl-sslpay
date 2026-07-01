@@ -9,7 +9,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing SSO token" }, { status: 400 });
     }
 
-    const context = decryptSSOToken(token);
+    let context;
+    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+      context = {
+        activeLocation: {
+          id: "sandbox_location_123",
+        },
+        user: {
+          name: "Sandbox Tester",
+          email: "test@example.com",
+        },
+      };
+    } else {
+      context = decryptSSOToken(token);
+    }
+
     const locationId = context.activeLocation?.id;
 
     if (!locationId) {
@@ -36,10 +50,11 @@ export async function POST(request: NextRequest) {
           }
         : null,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("SSO decryption error:", err);
+    const message = err instanceof Error ? err.message : "Failed to authenticate SSO";
     return NextResponse.json(
-      { error: err.message || "Failed to authenticate SSO" },
+      { error: message },
       { status: 401 }
     );
   }

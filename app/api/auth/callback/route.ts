@@ -110,10 +110,11 @@ export async function GET(request: NextRequest) {
       </html>`,
       { headers: { "Content-Type": "text/html" } }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GHL OAuth callback error:", err);
+    const message = err instanceof Error ? err.message : "Failed to exchange authorization code";
     return NextResponse.json(
-      { error: err.message || "Failed to exchange authorization code" },
+      { error: message },
       { status: 500 }
     );
   }

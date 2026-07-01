@@ -3,25 +3,26 @@ import { prisma } from "@/lib/db/prisma";
 import { validateTransaction } from "@/lib/sslcommerz/client";
 import { verifyIPNSignature } from "@/lib/sslcommerz/signature";
 import { decrypt } from "@/lib/crypto/aes";
+import { Prisma } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
   let tranId = "";
   try {
     const formData = await request.formData();
-    const payload: any = {};
+    const payload: Record<string, FormDataEntryValue> = {};
     formData.forEach((value, key) => {
       payload[key] = value;
     });
 
-    tranId = payload.tran_id;
-    const valId = payload.val_id;
+    tranId = String(payload.tran_id ?? "");
+    const valId = String(payload.val_id ?? "");
 
     // Log the raw IPN webhook payload
     const log = await prisma.webhookLog.create({
       data: {
         source: "sslcz_ipn",
         tranId,
-        payload,
+        payload: payload as Prisma.InputJsonValue,
       },
     });
 
@@ -71,19 +72,15 @@ export async function POST(request: NextRequest) {
     );
 
     const isValid = validationResult.status === "VALID" || validationResult.status === "VALIDATED";
-    
+
     // Safety check: Validate amount matches what was originally requested
     const valAmount = parseFloat(validationResult.amount);
     const dbAmount = parseFloat(transaction.amount.toString());
     const isAmountMatch = Math.abs(valAmount - dbAmount) < 0.01;
 
-    if (isValid && isAmountMatch) {
-      const updatedPayload = {
-        ...(transaction.rawGatewayPayload as any || {}),
-        ipnResponse: payload,
-        validationResponse: validationResult,
-      };
+    const existingPayload = (transaction.rawGatewayPayload ?? {}) as Prisma.JsonObject;
 
+    if (isValid && isAmountMatch) {
       await prisma.transaction.update({
         where: { tranId },
         data: {
@@ -91,7 +88,11 @@ export async function POST(request: NextRequest) {
           valId,
           cardType: validationResult.card_type,
           bankTranId: validationResult.bank_tran_id,
-          rawGatewayPayload: updatedPayload,
+          rawGatewayPayload: {
+            ...existingPayload,
+            ipnResponse: payload as Prisma.InputJsonValue,
+            validationResponse: validationResult as Prisma.InputJsonValue,
+          },
         },
       });
 
@@ -108,9 +109,9 @@ export async function POST(request: NextRequest) {
         data: {
           status: "FAILED",
           rawGatewayPayload: {
-            ...(transaction.rawGatewayPayload as any || {}),
-            ipnResponse: payload,
-            validationError: validationResult,
+            ...existingPayload,
+            ipnResponse: payload as Prisma.InputJsonValue,
+            validationError: validationResult as Prisma.InputJsonValue,
           },
         },
       });
@@ -122,10 +123,11 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({ error: "Validation failed" }, { status: 400 });
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("IPN callback processing error:", err);
+    const message = err instanceof Error ? err.message : "Failed to process IPN webhook";
     return NextResponse.json(
-      { error: err.message || "Failed to process IPN webhook" },
+      { error: message },
       { status: 500 }
     );
   }

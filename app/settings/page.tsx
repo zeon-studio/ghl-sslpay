@@ -16,7 +16,12 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [ssoToken, setSsoToken] = useState<string | null>(null);
+  // Lazily initialize ssoToken from URL to avoid setState inside useEffect
+  const [ssoToken, setSsoToken] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const p = new URLSearchParams(window.location.search);
+    return p.get("sso_token") || p.get("token") || null;
+  });
   const [locationId, setLocationId] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
 
@@ -27,18 +32,51 @@ export default function SettingsPage() {
     providerType: "OneTime",
   });
 
+  // Effect 1: If ssoToken is set (lazily from URL), authenticate via inline fetch chain.
+  // setState calls are inside .then()/.catch() — NOT synchronous in the effect body.
   useEffect(() => {
-    // Check URL query params for sso_token (dev/testing fallback)
-    const urlParams = new URLSearchParams(window.location.search);
-    const tokenFromUrl = urlParams.get("sso_token") || urlParams.get("token");
+    if (!ssoToken || authenticated) return;
+    let cancelled = false;
 
-    if (tokenFromUrl) {
-      setSsoToken(tokenFromUrl);
-      authenticateSSO(tokenFromUrl);
-      return;
-    }
+    fetch("/api/auth/sso", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: ssoToken }),
+    })
+      .then((res) => {
+        if (!res.ok) return res.json().then((e: { error?: string }) => { throw new Error(e.error || "Failed to authenticate"); });
+        return res.json();
+      })
+      .then((data: { context?: { activeLocation?: { id?: string } }; settings?: { sslczStoreId?: string; sslczEnvironment?: "sandbox" | "live"; providerType?: "OneTime" | "Recurring" | "SaaSMode"; hasPassword?: boolean } }) => {
+        if (cancelled) return;
+        setLocationId(data.context?.activeLocation?.id ?? null);
+        setAuthenticated(true);
+        if (data.settings) {
+          setForm((prev) => ({
+            ...prev,
+            sslczStoreId: data.settings?.sslczStoreId || "",
+            sslczEnvironment: data.settings?.sslczEnvironment || "sandbox",
+            providerType: data.settings?.providerType || "OneTime",
+            hasPassword: data.settings?.hasPassword,
+          }));
+        }
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "SSO verification failed");
+        setLoading(false);
+      });
 
-    // Request user data from GHL parent window
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ssoToken]);
+
+  // Effect 2: For GHL iframe — request user data from parent window
+  useEffect(() => {
+    // Skip if already authenticated via URL token
+    if (ssoToken) return;
+
     const requestGHLUserData = () => {
       if (window.parent !== window) {
         window.parent.postMessage({ message: "REQUEST_USER_DATA" }, "*");
@@ -54,7 +92,6 @@ export default function SettingsPage() {
         const token = typeof data === "string" ? data : (data.token || data.userData);
         if (token) {
           setSsoToken(token);
-          authenticateSSO(token);
           window.removeEventListener("message", handleMessage);
         }
       }
@@ -74,41 +111,8 @@ export default function SettingsPage() {
       window.removeEventListener("message", handleMessage);
       clearTimeout(timeout);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const authenticateSSO = async (token: string) => {
-    try {
-      const res = await fetch("/api/auth/sso", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to authenticate");
-      }
-
-      const data = await res.json();
-      setLocationId(data.context?.activeLocation?.id || null);
-      setAuthenticated(true);
-
-      if (data.settings) {
-        setForm((prev) => ({
-          ...prev,
-          sslczStoreId: data.settings.sslczStoreId || "",
-          sslczEnvironment: data.settings.sslczEnvironment || "sandbox",
-          providerType: data.settings.providerType || "OneTime",
-          hasPassword: data.settings.hasPassword,
-        }));
-      }
-      setLoading(false);
-    } catch (err: any) {
-      setError(err.message || "SSO verification failed");
-      setLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,8 +152,9 @@ export default function SettingsPage() {
 
       setSuccess("Store settings saved and provider connected to GoHighLevel successfully!");
       setForm((prev) => ({ ...prev, sslczStorePassword: "", hasPassword: true }));
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred while saving.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "An unexpected error occurred while saving.";
+      setError(msg);
     } finally {
       setSubmitting(false);
     }

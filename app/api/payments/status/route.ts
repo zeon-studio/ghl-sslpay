@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,13 +16,15 @@ export async function GET(request: NextRequest) {
     }
 
     // Lookup transaction by either ghlOrderId or ghlTransactionId
+    const where: Prisma.TransactionWhereInput = {
+      OR: [
+        orderId ? { ghlOrderId: orderId } : undefined,
+        transactionId ? { ghlTransactionId: transactionId } : undefined,
+      ].filter((x): x is NonNullable<typeof x> => x !== undefined),
+    };
+
     const transaction = await prisma.transaction.findFirst({
-      where: {
-        OR: [
-          orderId ? { ghlOrderId: orderId } : undefined,
-          transactionId ? { ghlTransactionId: transactionId } : undefined,
-        ].filter(Boolean) as any,
-      },
+      where,
       orderBy: {
         createdAt: "desc", // Retrieve the most recent payment attempt
       },
@@ -36,10 +39,11 @@ export async function GET(request: NextRequest) {
       valId: transaction.valId,
       tranId: transaction.tranId,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error retrieving status:", err);
+    const message = err instanceof Error ? err.message : "Failed to retrieve status";
     return NextResponse.json(
-      { error: err.message || "Failed to retrieve status" },
+      { error: message },
       { status: 500 }
     );
   }

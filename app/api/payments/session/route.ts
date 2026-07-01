@@ -98,10 +98,11 @@ export async function POST(request: NextRequest) {
       gatewayPageUrl: sessionResponse.GatewayPageURL,
       tranId,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Session creation error:", err);
+    const message = err instanceof Error ? err.message : "Failed to initiate payment session";
     return NextResponse.json(
-      { error: err.message || "Failed to initiate payment session" },
+      { error: message },
       { status: 500 }
     );
   }

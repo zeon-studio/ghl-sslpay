@@ -1,23 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
   let tranId = "";
   try {
     const formData = await request.formData();
-    const payload: any = {};
+    const payload: Record<string, FormDataEntryValue> = {};
     formData.forEach((value, key) => {
       payload[key] = value;
     });
 
-    tranId = payload.tran_id;
+    tranId = String(payload.tran_id ?? "");
 
     // Log the fail callback
     await prisma.webhookLog.create({
       data: {
         source: "sslcz_fail",
         tranId,
-        payload,
+        payload: payload as Prisma.InputJsonValue,
       },
     });
 
@@ -35,20 +36,21 @@ export async function POST(request: NextRequest) {
     }
 
     // Update transaction to FAILED
+    const existing = (transaction.rawGatewayPayload ?? {}) as Prisma.JsonObject;
     await prisma.transaction.update({
       where: { tranId },
       data: {
         status: "FAILED",
         rawGatewayPayload: {
-          ...(transaction.rawGatewayPayload as any || {}),
-          failResponse: payload,
+          ...existing,
+          failResponse: payload as Prisma.InputJsonValue,
         },
       },
     });
 
     // Redirect user back to the GHL checkout URL
-    const originalPayload = transaction.rawGatewayPayload as any;
-    let checkoutUrl = originalPayload?.ghlCheckoutUrl || "https://app.gohighlevel.com";
+    const originalPayload = (transaction.rawGatewayPayload ?? {}) as Prisma.JsonObject;
+    const checkoutUrl = String(originalPayload?.ghlCheckoutUrl ?? "https://app.gohighlevel.com");
 
     const url = new URL(checkoutUrl);
     url.searchParams.set("orderId", transaction.ghlOrderId || "");
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
     url.searchParams.set("status", "FAILED");
 
     return NextResponse.redirect(url.toString(), 303);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Fail callback error:", err);
     return new NextResponse(
       `<html><body><h3>Payment failed. Redirecting back to checkout...</h3><script>setTimeout(function(){ window.location.href = "https://app.gohighlevel.com"; }, 3000);</script></body></html>`,

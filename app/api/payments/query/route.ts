@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { decrypt } from "@/lib/crypto/aes";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 const QuerySchema = z.object({
@@ -13,7 +14,7 @@ const QuerySchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  let bodyRaw: any;
+  let bodyRaw: unknown;
 
   try {
     bodyRaw = await request.json();
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { type, transactionId, apiKey, chargeId, subscriptionId, refundAmount } = parsed.data;
+  const { type, transactionId, apiKey, chargeId, refundAmount } = parsed.data;
 
   // Find provider by apiKey — check both live and test keys
   const provider = await prisma.locationProvider.findFirst({
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
       source: "ghl_query",
       locationId: provider.locationId,
       tranId: transactionId,
-      payload: bodyRaw,
+      payload: bodyRaw as Prisma.InputJsonValue,
     },
   });
 
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
         OR: [
           transactionId ? { ghlTransactionId: transactionId } : undefined,
           chargeId ? { valId: chargeId } : undefined,
-        ].filter(Boolean) as any[],
+        ].filter((x): x is NonNullable<typeof x> => x !== undefined),
       },
     });
 
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
       const storePassword = decrypt(provider.sslczStorePasswordEnc);
       const amountToRefund = refundAmount ?? parseFloat(transaction.amount.toString());
 
-      const rawPayload = transaction.rawGatewayPayload as any;
+      const rawPayload = (transaction.rawGatewayPayload ?? {}) as Record<string, Record<string, string>>;
       const bankTranId = transaction.bankTranId || rawPayload?.validationResponse?.bank_tran_id;
 
       if (!bankTranId) {
@@ -172,9 +173,10 @@ export async function POST(request: NextRequest) {
           message: refundData.errorReason || "Refund request failed",
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Refund API error:", err);
-      return NextResponse.json({ success: false, message: err.message || "Refund request failed" });
+      const message = err instanceof Error ? err.message : "Refund request failed";
+      return NextResponse.json({ success: false, message });
     }
   }
 

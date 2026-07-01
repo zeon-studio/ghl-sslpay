@@ -1,25 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { validateTransaction } from "@/lib/sslcommerz/client";
+import { Prisma } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
   let tranId = "";
   try {
     const formData = await request.formData();
-    const payload: any = {};
+    const payload: Record<string, FormDataEntryValue> = {};
     formData.forEach((value, key) => {
       payload[key] = value;
     });
 
-    const valId = payload.val_id;
-    tranId = payload.tran_id;
+    const valId = String(payload.val_id ?? "");
+    tranId = String(payload.tran_id ?? "");
 
     // Log the success callback raw request
     await prisma.webhookLog.create({
       data: {
         source: "sslcz_success",
         tranId,
-        payload,
+        payload: payload as Prisma.InputJsonValue,
       },
     });
 
@@ -52,25 +53,21 @@ export async function POST(request: NextRequest) {
       data: {
         source: "sslcz_validation",
         tranId,
-        payload: validationResult,
+        payload: validationResult as Prisma.InputJsonValue,
         processed: true,
       },
     });
 
     const isValid = validationResult.status === "VALID" || validationResult.status === "VALIDATED";
-    
+
     // Safety check: Validate amount
     const valAmount = parseFloat(validationResult.amount);
     const dbAmount = parseFloat(transaction.amount.toString());
     const isAmountMatch = Math.abs(valAmount - dbAmount) < 0.01;
 
-    if (isValid && isAmountMatch) {
-      // Update transaction status to VALID
-      const updatedPayload = {
-        ...(transaction.rawGatewayPayload as any || {}),
-        validationResponse: validationResult,
-      };
+    const existingPayload = (transaction.rawGatewayPayload ?? {}) as Prisma.JsonObject;
 
+    if (isValid && isAmountMatch) {
       await prisma.transaction.update({
         where: { tranId },
         data: {
@@ -78,7 +75,10 @@ export async function POST(request: NextRequest) {
           valId,
           cardType: validationResult.card_type,
           bankTranId: validationResult.bank_tran_id,
-          rawGatewayPayload: updatedPayload,
+          rawGatewayPayload: {
+            ...existingPayload,
+            validationResponse: validationResult as Prisma.InputJsonValue,
+          },
         },
       });
     } else {
@@ -89,16 +89,15 @@ export async function POST(request: NextRequest) {
         data: {
           status: "FAILED",
           rawGatewayPayload: {
-            ...(transaction.rawGatewayPayload as any || {}),
-            validationError: validationResult,
+            ...existingPayload,
+            validationError: validationResult as Prisma.InputJsonValue,
           },
         },
       });
     }
 
     // Redirect user back to the GHL checkout URL
-    const originalPayload = transaction.rawGatewayPayload as any;
-    let checkoutUrl = originalPayload?.ghlCheckoutUrl || "https://app.gohighlevel.com";
+    const checkoutUrl = String(existingPayload?.ghlCheckoutUrl ?? "https://app.gohighlevel.com");
 
     // Append orderId and transactionId for the iframe to retrieve and poll
     const url = new URL(checkoutUrl);
@@ -106,7 +105,7 @@ export async function POST(request: NextRequest) {
     url.searchParams.set("transactionId", transaction.ghlTransactionId || "");
 
     return NextResponse.redirect(url.toString(), 303);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Success callback error:", err);
     // If we fail, try to redirect user back to GHL anyway
     return new NextResponse(

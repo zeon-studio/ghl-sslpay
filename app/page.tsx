@@ -1,10 +1,11 @@
-import React from "react";
 import Link from "next/link";
 import "./home.css";
 
 export default function HomePage() {
   // Read basic config from environment variables (safe server-side check)
-  const isGhlConfigured = !!(process.env.GHL_CLIENT_ID && process.env.GHL_CLIENT_SECRET);
+  const isGhlConfigured = !!(
+    process.env.GHL_CLIENT_ID && process.env.GHL_CLIENT_SECRET
+  );
   const isSsoConfigured = !!process.env.GHL_SSO_KEY;
   const isDbConfigured = !!process.env.DATABASE_URL;
   const isEncryptionConfigured = !!process.env.ENCRYPTION_KEY;
@@ -36,7 +37,10 @@ export default function HomePage() {
           <Link href="/settings?sso_token=test_sso_token" className="link-btn">
             ⚙️ Setup Settings Panel
           </Link>
-          <Link href="/pay?amount=100&currency=BDT&transactionId=sandbox_test" className="link-btn">
+          <Link
+            href="/pay?amount=100&currency=BDT&transactionId=sandbox_test"
+            className="link-btn"
+          >
             💳 Try Checkout Iframe
           </Link>
           <a
@@ -55,11 +59,14 @@ export default function HomePage() {
             <div className="status-title">
               <span>🗄️</span> Database State
             </div>
-            <div className={`status-value ${isDbConfigured ? "connected" : ""}`}>
+            <div
+              className={`status-value ${isDbConfigured ? "connected" : ""}`}
+            >
               {isDbConfigured ? "Connected" : "Missing Database URL"}
             </div>
             <p className="status-desc">
-              Prisma client configured with PostgreSQL driver adapter and connection pooling.
+              Prisma client configured with PostgreSQL driver adapter and
+              connection pooling.
             </p>
           </div>
 
@@ -67,11 +74,14 @@ export default function HomePage() {
             <div className="status-title">
               <span>🔑</span> GHL OAuth Setup
             </div>
-            <div className={`status-value ${isGhlConfigured ? "connected" : ""}`}>
+            <div
+              className={`status-value ${isGhlConfigured ? "connected" : ""}`}
+            >
               {isGhlConfigured ? "Configured" : "Missing OAuth Credentials"}
             </div>
             <p className="status-desc">
-              OAuth tokens exchanged and refreshed dynamically using location details.
+              OAuth tokens exchanged and refreshed dynamically using location
+              details.
             </p>
           </div>
 
@@ -79,7 +89,9 @@ export default function HomePage() {
             <div className="status-title">
               <span>🔐</span> SSO Key Decryption
             </div>
-            <div className={`status-value ${isSsoConfigured ? "connected" : ""}`}>
+            <div
+              className={`status-value ${isSsoConfigured ? "connected" : ""}`}
+            >
               {isSsoConfigured ? "Active" : "Key Not Set"}
             </div>
             <p className="status-desc">
@@ -91,11 +103,14 @@ export default function HomePage() {
             <div className="status-title">
               <span>🔒</span> Credential Protection
             </div>
-            <div className={`status-value ${isEncryptionConfigured ? "connected" : ""}`}>
+            <div
+              className={`status-value ${isEncryptionConfigured ? "connected" : ""}`}
+            >
               {isEncryptionConfigured ? "Active" : "Key Not Set"}
             </div>
             <p className="status-desc">
-              Merchant gateway secrets encrypted at rest using AES-256-GCM authenticated cipher.
+              Merchant gateway secrets encrypted at rest using AES-256-GCM
+              authenticated cipher.
             </p>
           </div>
 
@@ -105,7 +120,8 @@ export default function HomePage() {
             </div>
             <div className="status-value connected">Enabled</div>
             <p className="status-desc">
-              Rate limiting (Next.js proxy middleware) & frame policies configured.
+              Rate limiting (Next.js proxy middleware) & frame policies
+              configured.
             </p>
           </div>
         </section>
@@ -120,7 +136,10 @@ export default function HomePage() {
               <div className="doc-number">1</div>
               <div className="doc-content">
                 <h3>Define App Details</h3>
-                <p>Register the following redirect endpoint URL inside your GoHighLevel developer portal:</p>
+                <p>
+                  Register the following redirect endpoint URL inside your
+                  GoHighLevel developer portal:
+                </p>
                 <div className="code-block">{`${appUrl}/api/auth/callback`}</div>
               </div>
             </div>
@@ -130,8 +149,9 @@ export default function HomePage() {
               <div className="doc-content">
                 <h3>Automatic Iframe Configuration</h3>
                 <p>
-                  GHL mounts the settings panel in the Location settings. When the merchant inputs
-                  their SSLCommerz credentials and saves, the integration automatically triggers the Connect API.
+                  GHL mounts the settings panel in the Location settings. When
+                  the merchant inputs their SSLCommerz credentials and saves,
+                  the integration automatically triggers the Connect API.
                 </p>
               </div>
             </div>
@@ -140,9 +160,12 @@ export default function HomePage() {
               <div className="doc-number">3</div>
               <div className="doc-content">
                 <h3>Manual Connect Endpoint (Optional)</h3>
-                <p>To manually connect or register the payment provider, trigger the Connect endpoint:</p>
+                <p>
+                  To manually connect or register the payment provider, trigger
+                  the Connect endpoint:
+                </p>
                 <div className="code-block">
-{`curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect" \\
+                  {`curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect" \\
   -H "Authorization: Bearer <GHL_ACCESS_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{

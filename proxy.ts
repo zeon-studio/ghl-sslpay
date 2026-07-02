@@ -33,14 +33,14 @@ function checkRateLimit(ip: string, pathname: string): boolean {
 
 // SSLCommerz known IP ranges (https://www.sslcommerz.com/notify-ip/)
 // Add the production IP ranges here once confirmed — these are placeholders
-const SSLCZ_ALLOWED_IPS = new Set([
+export const SSLCZ_ALLOWED_IPS = new Set([
   "103.11.0.0/16",  // SSLCommerz Bangladesh range (approximate)
   "202.191.0.0/16", // Additional range
   "::1",            // localhost (for testing)
   "127.0.0.1",      // localhost
 ]);
 
-function isIPAllowed(ip: string, allowedSet: Set<string>): boolean {
+export function isIPAllowed(ip: string, allowedSet: Set<string>): boolean {
   // For now, just check direct IP (CIDR range checking requires extra lib)
   // In production, use a proper CIDR check or restrict at the infrastructure level
   return allowedSet.has(ip) || ip.startsWith("127.") || ip === "::1";

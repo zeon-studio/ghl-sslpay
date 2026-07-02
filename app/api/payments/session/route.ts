@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
     const tranId = `ssl_${Date.now().toString().slice(-10)}_${crypto.randomBytes(4).toString("hex")}`;
 
     // Prepare redirect callbacks (include tran_id as query param for easy lookup)
-    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const origin = request.headers.get("origin") || request.nextUrl.origin;
+    const APP_URL = origin;
     const successUrl = `${APP_URL}/api/payments/success?tran_id=${tranId}`;
     const failUrl = `${APP_URL}/api/payments/fail?tran_id=${tranId}`;
     const cancelUrl = `${APP_URL}/api/payments/cancel?tran_id=${tranId}`;

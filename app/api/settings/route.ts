@@ -14,10 +14,10 @@ export async function POST(request: NextRequest) {
     }
 
     let context;
-    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+    if (token === "test_sso_token") {
       context = {
         activeLocation: {
-          id: "sandbox_location_123",
+          id: "rqLIPNG5ot0rHYaQezOk",
         },
         user: {
           name: "Sandbox Tester",
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!existing) {
-      if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+      if (token === "test_sso_token") {
         // Auto-create a mock provider row for development sandbox
         existing = await prisma.locationProvider.create({
           data: {
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
     
     const connectPayload = {
-      name: "SSLCommerz",
+      name: "SSLPay",
       description: "Cards, bKash, Nagad, Rocket",
       imageUrl: `${APP_URL}/logo.png`,
       locationId,

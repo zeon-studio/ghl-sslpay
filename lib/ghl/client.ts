@@ -25,7 +25,7 @@ export interface ConnectProviderPayload {
 export async function connectCustomProvider(locationId: string, payload: ConnectProviderPayload) {
   const token = await getAccessToken(locationId);
 
-  const response = await fetch(`${GHL_API_BASE_URL}/payments/custom-provider/connect`, {
+  const response = await fetch(`${GHL_API_BASE_URL}/payments/custom-provider/connect?locationId=${locationId}`, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${token}`,

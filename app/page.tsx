@@ -1,7 +1,8 @@
 import Link from "next/link";
 import "./home.css";
+import { prisma } from "@/lib/db/prisma";
 
-export default function HomePage() {
+export default async function HomePage() {
   // Read basic config from environment variables (safe server-side check)
   const isGhlConfigured = !!(
     process.env.GHL_CLIENT_ID && process.env.GHL_CLIENT_SECRET
@@ -9,6 +10,18 @@ export default function HomePage() {
   const isSsoConfigured = !!process.env.GHL_SSO_KEY;
   const isDbConfigured = !!process.env.DATABASE_URL;
   const isEncryptionConfigured = !!process.env.ENCRYPTION_KEY;
+
+  // Retrieve connected sub-account locations from the database
+  let connectedLocations: Array<import("@prisma/client").LocationProvider> = [];
+  try {
+    if (isDbConfigured) {
+      connectedLocations = await prisma.locationProvider.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+    }
+  } catch (err) {
+    console.error("Failed to fetch location providers:", err);
+  }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
@@ -124,6 +137,67 @@ export default function HomePage() {
               configured.
             </p>
           </div>
+        </section>
+
+        {/* Connected GoHighLevel Locations */}
+        <section className="doc-section locations-section">
+          <h2>
+            <span>🔌</span> Connected GoHighLevel Locations
+          </h2>
+          {connectedLocations.length === 0 ? (
+            <div className="no-locations-card">
+              <p style={{ color: "#94a3b8", margin: 0 }}>
+                No sub-account locations connected yet. Click &quot;Connect Platform&quot; above to authorize the integration.
+              </p>
+            </div>
+          ) : (
+            <div className="locations-list" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {connectedLocations.map((loc: { id: number; locationId: string; sslczStoreId: string; sslczStorePasswordEnc: string; sslczEnvironment: string; testPublishableKey: string; livePublishableKey: string; createdAt: Date }) => {
+                const hasSslCredentials = !!(loc.sslczStoreId && loc.sslczStorePasswordEnc);
+                return (
+                  <div key={loc.id} className="location-item-card" style={{
+                    background: "rgba(255, 255, 255, 0.02)",
+                    border: "1px solid rgba(255, 255, 255, 0.06)",
+                    borderRadius: "12px",
+                    padding: "1.25rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.75rem"
+                  }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div>
+                        <span style={{ fontSize: "0.85rem", color: "#64748b" }}>Location ID:</span>
+                        <code style={{ marginLeft: "0.5rem", color: "#38bdf8", background: "rgba(56, 189, 248, 0.1)", padding: "0.2rem 0.5rem", borderRadius: "4px" }}>
+                          {loc.locationId}
+                        </code>
+                      </div>
+                      <span style={{
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        padding: "0.25rem 0.6rem",
+                        borderRadius: "20px",
+                        background: hasSslCredentials ? "rgba(16, 185, 129, 0.1)" : "rgba(234, 179, 8, 0.1)",
+                        color: hasSslCredentials ? "#10b981" : "#eab308"
+                      }}>
+                        {hasSslCredentials ? "Configured" : "Credentials Missing"}
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem", fontSize: "0.85rem", color: "#94a3b8" }}>
+                      <div>
+                        <strong>Environment:</strong> <span style={{ textTransform: "capitalize", color: "#ffffff" }}>{loc.sslczEnvironment || "N/A"}</span>
+                      </div>
+                      <div>
+                        <strong>Test Key:</strong> <code style={{ color: "#e2e8f0" }}>{loc.testPublishableKey || "N/A"}</code>
+                      </div>
+                      <div>
+                        <strong>Live Key:</strong> <code style={{ color: "#e2e8f0" }}>{loc.livePublishableKey || "N/A"}</code>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Step-by-Step Setup Guide */}

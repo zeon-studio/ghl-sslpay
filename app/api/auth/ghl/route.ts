@@ -17,7 +17,7 @@ export async function GET() {
 
     const state = crypto.randomUUID();
 
-    const versionId = clientId.split("-")[0];
+    const versionId = process.env.GHL_APP_VERSION_ID || clientId.split("-")[0];
 
     const params = new URLSearchParams({
       response_type: "code",

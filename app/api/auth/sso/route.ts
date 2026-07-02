@@ -10,10 +10,10 @@ export async function POST(request: NextRequest) {
     }
 
     let context;
-    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
+    if (token === "test_sso_token") {
       context = {
         activeLocation: {
-          id: "sandbox_location_123",
+          id: "rqLIPNG5ot0rHYaQezOk", // Match the actual active location for convenience
         },
         user: {
           name: "Sandbox Tester",

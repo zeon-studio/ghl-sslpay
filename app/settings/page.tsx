@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "./settings.css";
 
 interface SettingsState {
@@ -16,14 +16,10 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // Lazily initialize ssoToken from URL to avoid setState inside useEffect
-  const [ssoToken, setSsoToken] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const p = new URLSearchParams(window.location.search);
-    return p.get("sso_token") || p.get("token") || null;
-  });
+  const [ssoToken, setSsoToken] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
+  const authStarted = useRef(false); // prevent double-call in React Strict Mode
 
   const [form, setForm] = useState<SettingsState>({
     sslczStoreId: "",
@@ -32,86 +28,91 @@ export default function SettingsPage() {
     providerType: "OneTime",
   });
 
-  // Effect 1: If ssoToken is set (lazily from URL), authenticate via inline fetch chain.
-  // setState calls are inside .then()/.catch() — NOT synchronous in the effect body.
-  useEffect(() => {
-    if (!ssoToken || authenticated) return;
-    let cancelled = false;
-
-    fetch("/api/auth/sso", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: ssoToken }),
-    })
-      .then((res) => {
-        if (!res.ok) return res.json().then((e: { error?: string }) => { throw new Error(e.error || "Failed to authenticate"); });
-        return res.json();
-      })
-      .then((data: { context?: { activeLocation?: { id?: string } }; settings?: { sslczStoreId?: string; sslczEnvironment?: "sandbox" | "live"; providerType?: "OneTime" | "Recurring" | "SaaSMode"; hasPassword?: boolean } }) => {
-        if (cancelled) return;
-        setLocationId(data.context?.activeLocation?.id ?? null);
-        setAuthenticated(true);
-        if (data.settings) {
-          setForm((prev) => ({
-            ...prev,
-            sslczStoreId: data.settings?.sslczStoreId || "",
-            sslczEnvironment: data.settings?.sslczEnvironment || "sandbox",
-            providerType: data.settings?.providerType || "OneTime",
-            hasPassword: data.settings?.hasPassword,
-          }));
-        }
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "SSO verification failed");
-        setLoading(false);
+  const doAuthenticate = async (token: string) => {
+    setTimeout(() => setSsoToken(token), 0);
+    try {
+      const res = await fetch("/api/auth/sso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to authenticate");
+      setLocationId(data.context?.activeLocation?.id ?? null);
+      setAuthenticated(true);
+      if (data.settings) {
+        setForm((prev) => ({
+          ...prev,
+          sslczStoreId: data.settings.sslczStoreId || "",
+          sslczEnvironment: data.settings.sslczEnvironment || "sandbox",
+          providerType: data.settings.providerType || "OneTime",
+          hasPassword: data.settings.hasPassword,
+        }));
+      }
+      setLoading(false);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "SSO verification failed");
+      setLoading(false);
+    }
+  };
 
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ssoToken]);
-
-  // Effect 2: For GHL iframe — request user data from parent window
+  // Single unified auth effect — runs once on client mount
   useEffect(() => {
-    // Skip if already authenticated via URL token
-    if (ssoToken) return;
+    if (authStarted.current) return; // Strict Mode guard
+    authStarted.current = true;
 
-    const requestGHLUserData = () => {
-      if (window.parent !== window) {
-        window.parent.postMessage({ message: "REQUEST_USER_DATA" }, "*");
-      } else {
+    // 1. Check URL for sso_token first
+    const p = new URLSearchParams(window.location.search);
+    const urlToken = p.get("sso_token") || p.get("token");
+    if (urlToken) {
+      setTimeout(() => doAuthenticate(urlToken), 0);
+      return;
+    }
+
+    // 2. No URL token — must be in GHL iframe, request via postMessage
+    if (window.parent === window) {
+      setTimeout(() => {
         setError("This settings page must be loaded inside the GoHighLevel dashboard.");
         setLoading(false);
-      }
-    };
+      }, 0);
+      return;
+    }
 
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
-      if (data && (data.message === "REQUEST_USER_DATA_RESPONSE" || typeof data === "string")) {
-        const token = typeof data === "string" ? data : (data.token || data.userData);
+      if (!data) return;
+      console.log("[GHL Settings] postMessage:", JSON.stringify(data).substring(0, 200));
+      if (data.message === "REQUEST_USER_DATA_RESPONSE" || typeof data === "string") {
+        const token =
+          typeof data === "string"
+            ? data
+            : (data.data?.ssoToken || data.data?.token || data.ssoToken || data.token || data.userData);
         if (token) {
-          setSsoToken(token);
           window.removeEventListener("message", handleMessage);
+          clearTimeout(timeoutId);
+          setTimeout(() => doAuthenticate(token), 0);
         }
       }
     };
 
     window.addEventListener("message", handleMessage);
-    requestGHLUserData();
+    window.parent.postMessage({ message: "REQUEST_USER_DATA" }, "*");
 
-    const timeout = setTimeout(() => {
-      if (loading) {
-        setError("Authentication timeout. Ensure this page is running inside a GHL Custom Menu link.");
-        setLoading(false);
-      }
-    }, 6000);
+    // Retry once after 2s
+    const retryId = setTimeout(() => window.parent.postMessage({ message: "REQUEST_USER_DATA" }, "*"), 2000);
+
+    // Give up after 10s
+    const timeoutId = setTimeout(() => {
+      window.removeEventListener("message", handleMessage);
+      setError("Authentication timeout. Please open this page via Payments → Integrations → SSLPay → Manage.");
+      setLoading(false);
+    }, 10000);
 
     return () => {
       window.removeEventListener("message", handleMessage);
-      clearTimeout(timeout);
+      clearTimeout(retryId);
+      clearTimeout(timeoutId);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

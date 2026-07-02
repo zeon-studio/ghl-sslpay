@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import "./pay.css";
 
 interface PaymentInitiateProps {
@@ -19,17 +20,18 @@ interface PaymentInitiateProps {
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
-export default function CheckoutPage() {
+function CheckoutPageComponent() {
   const [statusText, setStatusText] = useState(() => {
-    if (typeof window === "undefined") return "Initializing secure payment...";
     const p = new URLSearchParams(window.location.search);
     const hasReturn = p.has("orderId") || p.has("ghlOrderId") || p.has("transactionId") || p.has("ghlTransactionId");
     return hasReturn ? "Verifying your payment status..." : "Initializing secure payment...";
   });
   const [error, setError] = useState<string | null>(() => {
-    if (typeof window === "undefined" || IS_DEV) return null;
     const p = new URLSearchParams(window.location.search);
     const isReturn = p.has("orderId") || p.has("ghlOrderId") || p.has("transactionId") || p.has("ghlTransactionId");
+    const isDevQuery = p.has("debug") || p.has("dev") || p.get("publishableKey")?.startsWith("test_");
+    
+    if (IS_DEV || isDevQuery) return null;
     // If not returning from gateway and not inside an iframe, set error immediately
     if (!isReturn && window.parent === window) {
       return "This payment page must be loaded inside the GoHighLevel checkout iframe.";
@@ -37,28 +39,19 @@ export default function CheckoutPage() {
     return null;
   });
   const [polling, setPolling] = useState(() => {
-    if (typeof window === "undefined") return false;
     const p = new URLSearchParams(window.location.search);
     return p.has("orderId") || p.has("ghlOrderId") || p.has("transactionId") || p.has("ghlTransactionId");
   });
   const [completed, setCompleted] = useState(false);
-  // Lazily determine dev mode: no parent frame, in dev, and not a return-from-gateway URL
+  // Determine dev mode: no parent frame, in dev or dev query, and not a return URL
   const [devMode, setDevMode] = useState(() => {
-    if (typeof window === "undefined" || !IS_DEV) return false;
     const p = new URLSearchParams(window.location.search);
     const isReturn = p.has("orderId") || p.has("ghlOrderId") || p.has("transactionId") || p.has("ghlTransactionId");
-    // Can't check window.parent !== window during SSR, but we can default true in dev if no return params
-    return !isReturn;
+    const isDevQuery = p.has("debug") || p.has("dev");
+    if (isReturn) return false;
+    return IS_DEV || isDevQuery;
   });
   const [devForm, setDevForm] = useState(() => {
-    if (typeof window === "undefined") return {
-      amount: "100",
-      currency: "BDT",
-      publishableKey: "",
-      customerName: "Test Customer",
-      customerEmail: "test@example.com",
-      customerPhone: "01700000000",
-    };
     const p = new URLSearchParams(window.location.search);
     return {
       amount: p.get("amount") || "100",
@@ -184,7 +177,7 @@ export default function CheckoutPage() {
     const orderId = urlParams.get("orderId") || urlParams.get("ghlOrderId");
     const transactionId = urlParams.get("transactionId") || urlParams.get("ghlTransactionId");
 
-    // If returning from payment gateway, poll for status (state already initialized lazily)
+    // If returning from payment gateway, start polling
     if (orderId || transactionId) {
       startPolling(orderId, transactionId);
       return;
@@ -208,7 +201,6 @@ export default function CheckoutPage() {
     if (window.parent !== window) {
       window.parent.postMessage({ type: "custom_provider_ready" }, "*");
     }
-    // error and devMode are already lazily initialized — no setState needed here
 
     return () => {
       window.removeEventListener("message", handleGhlMessage);
@@ -219,10 +211,17 @@ export default function CheckoutPage() {
   const handleDevSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setDevMode(false);
+    
+    // Generate mock IDs so callback redirect has valid values to poll
+    const mockOrderId = "mock_order_" + Math.random().toString(36).substring(2, 9);
+    const mockTransId = "mock_trans_" + Math.random().toString(36).substring(2, 9);
+    
     await createPaymentSession({
       amount: parseFloat(devForm.amount),
       currency: devForm.currency,
       publishableKey: devForm.publishableKey,
+      orderId: mockOrderId,
+      transactionId: mockTransId,
       customer: {
         name: devForm.customerName,
         email: devForm.customerEmail,
@@ -360,3 +359,9 @@ export default function CheckoutPage() {
     </div>
   );
 }
+
+const CheckoutPage = dynamic(() => Promise.resolve(CheckoutPageComponent), {
+  ssr: false,
+});
+
+export default CheckoutPage;

@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { initiatePaymentSession } from "@/lib/sslcommerz/client";
 import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,7 +16,10 @@ export async function POST(request: NextRequest) {
     } = await request.json();
 
     if (!publishableKey) {
-      return NextResponse.json({ error: "Missing publishableKey" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing publishableKey" },
+        { status: 400 },
+      );
     }
 
     // Find location by publishable key
@@ -30,16 +33,24 @@ export async function POST(request: NextRequest) {
     });
 
     if (!provider) {
-      return NextResponse.json({ error: "Invalid publishableKey" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid publishableKey" },
+        { status: 400 },
+      );
     }
 
-    const isLive = provider.livePublishableKey === publishableKey;
-    const environment = isLive ? "live" : "sandbox";
+    const keyMode =
+      provider.livePublishableKey === publishableKey ? "live" : "test";
+    const environment = provider.sslczEnvironment as "sandbox" | "live";
+    const normalizedCurrency =
+      typeof currency === "string" && currency.trim().length > 0
+        ? currency.trim().toUpperCase()
+        : "BDT";
 
     if (!provider.sslczStoreId || !provider.sslczStorePasswordEnc) {
       return NextResponse.json(
         { error: "SSLCommerz gateway is not fully configured by the merchant" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -60,7 +71,7 @@ export async function POST(request: NextRequest) {
       storePasswordEnc: provider.sslczStorePasswordEnc,
       environment,
       amount: parseFloat(amount),
-      currency: currency || "BDT",
+      currency: normalizedCurrency,
       tranId,
       successUrl,
       failUrl,
@@ -71,10 +82,17 @@ export async function POST(request: NextRequest) {
       customerPhone: customer?.phone || "01700000000",
     });
 
-    if (sessionResponse.status !== "SUCCESS" || !sessionResponse.GatewayPageURL) {
+    if (
+      sessionResponse.status !== "SUCCESS" ||
+      !sessionResponse.GatewayPageURL
+    ) {
       return NextResponse.json(
-        { error: `SSLCommerz failed to initiate session: ${sessionResponse.failedreason || "Unknown error"}` },
-        { status: 400 }
+        {
+          error: `SSLCommerz failed to initiate session: ${sessionResponse.failedreason || "Unknown error"}`,
+          gatewayEnvironment: environment,
+          keyMode,
+        },
+        { status: 400 },
       );
     }
 
@@ -86,7 +104,7 @@ export async function POST(request: NextRequest) {
         ghlOrderId,
         ghlTransactionId,
         amount: parseFloat(amount),
-        currency: currency || "BDT",
+        currency: normalizedCurrency,
         status: "PENDING",
         rawGatewayPayload: {
           ghlCheckoutUrl,
@@ -101,10 +119,8 @@ export async function POST(request: NextRequest) {
     });
   } catch (err: unknown) {
     console.error("Session creation error:", err);
-    const message = err instanceof Error ? err.message : "Failed to initiate payment session";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error ? err.message : "Failed to initiate payment session";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

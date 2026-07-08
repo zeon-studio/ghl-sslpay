@@ -1,8 +1,8 @@
-const { Client } = require('pg');
-const crypto = require('crypto');
+const { Client } = require("pg");
+const crypto = require("crypto");
 
 // Load env variables
-require('dotenv').config();
+require("dotenv").config();
 
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 if (!ENCRYPTION_KEY) {
@@ -28,27 +28,37 @@ async function main() {
   console.log(`Connecting location ${locationId} directly...`);
 
   const dbClient = new Client({
-    connectionString: process.env.DATABASE_URL
+    connectionString: process.env.DATABASE_URL,
   });
   await dbClient.connect();
 
   // 1. Get existing provider record
-  const getRes = await dbClient.query('SELECT * FROM "LocationProvider" WHERE "locationId" = $1;', [locationId]);
+  const getRes = await dbClient.query(
+    'SELECT * FROM "LocationProvider" WHERE "locationId" = $1;',
+    [locationId],
+  );
   if (getRes.rows.length === 0) {
     throw new Error(`LocationProvider not found for location: ${locationId}`);
   }
   const existing = getRes.rows[0];
 
   // 2. Generate keys
-  const testApiKey = existing.testApiKey || `test_key_${crypto.randomBytes(24).toString("hex")}`;
-  const testPublishableKey = existing.testPublishableKey || `test_pub_${crypto.randomBytes(24).toString("hex")}`;
-  const liveApiKey = existing.liveApiKey || `live_key_${crypto.randomBytes(24).toString("hex")}`;
-  const livePublishableKey = existing.livePublishableKey || `live_pub_${crypto.randomBytes(24).toString("hex")}`;
+  const testApiKey =
+    existing.testApiKey || `test_key_${crypto.randomBytes(24).toString("hex")}`;
+  const testPublishableKey =
+    existing.testPublishableKey ||
+    `test_pub_${crypto.randomBytes(24).toString("hex")}`;
+  const liveApiKey =
+    existing.liveApiKey || `live_key_${crypto.randomBytes(24).toString("hex")}`;
+  const livePublishableKey =
+    existing.livePublishableKey ||
+    `live_pub_${crypto.randomBytes(24).toString("hex")}`;
 
   const sslczStorePasswordEnc = encrypt(storePasswordPlain);
 
   // 3. Update DB
-  await dbClient.query(`
+  await dbClient.query(
+    `
     UPDATE "LocationProvider"
     SET 
       "sslczStoreId" = $1,
@@ -61,29 +71,33 @@ async function main() {
       "livePublishableKey" = $8,
       "updatedAt" = NOW()
     WHERE "locationId" = $9;
-  `, [
-    sslczStoreId,
-    sslczStorePasswordEnc,
-    sslczEnvironment,
-    "OneTime",
-    testApiKey,
-    testPublishableKey,
-    liveApiKey,
-    livePublishableKey,
-    locationId
-  ]);
+  `,
+    [
+      sslczStoreId,
+      sslczStorePasswordEnc,
+      sslczEnvironment,
+      "OneTime",
+      testApiKey,
+      testPublishableKey,
+      liveApiKey,
+      livePublishableKey,
+      locationId,
+    ],
+  );
 
   console.log("Database updated successfully.");
 
   // 4. Call GHL APIs: first create the provider config, then connect
-  const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://b43ih3-ip-144-48-163-118.tunnelmole.net";
+  const APP_URL =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://b43ih3-ip-144-48-163-118.tunnelmole.net";
   const token = existing.ghlAccessToken;
 
   const GHL_BASE = "https://services.leadconnectorhq.com";
   const headers = {
-    "Authorization": `Bearer ${token}`,
-    "Version": "2021-07-28",
-    "Content-Type": "application/json"
+    Authorization: `Bearer ${token}`,
+    Version: "v3",
+    "Content-Type": "application/json",
   };
 
   // Step A: Create (or update) the provider config — this is what sets the "base config"
@@ -93,14 +107,18 @@ async function main() {
     imageUrl: `${APP_URL}/logo.png`,
     paymentsUrl: `${APP_URL}/pay`,
     queryUrl: `${APP_URL}/api/payments/query`,
+    supportsSubscriptionSchedule: existing.providerType !== "OneTime",
   };
 
   console.log("Step 1: Creating/updating GHL provider config...");
-  const providerRes = await fetch(`${GHL_BASE}/payments/custom-provider/provider?locationId=${locationId}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(providerConfigPayload)
-  });
+  const providerRes = await fetch(
+    `${GHL_BASE}/payments/custom-provider/provider?locationId=${locationId}`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(providerConfigPayload),
+    },
+  );
   const providerText = await providerRes.text();
   console.log("Provider Config Status:", providerRes.status);
   console.log("Provider Config Response:", providerText);
@@ -114,12 +132,6 @@ async function main() {
 
   // Step B: Connect the provider with API keys
   const connectPayload = {
-    name: "SSLPay",
-    description: "Cards, bKash, Nagad, Rocket",
-    imageUrl: `${APP_URL}/logo.png`,
-    locationId: locationId,
-    paymentsUrl: `${APP_URL}/pay`,
-    queryUrl: `${APP_URL}/api/payments/query`,
     live: {
       apiKey: liveApiKey,
       publishableKey: livePublishableKey,
@@ -131,20 +143,38 @@ async function main() {
   };
 
   console.log("\nStep 2: Calling GHL connect endpoint...");
-  const ghlResponse = await fetch(`${GHL_BASE}/payments/custom-provider/connect?locationId=${locationId}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(connectPayload)
-  });
+  const ghlResponse = await fetch(
+    `${GHL_BASE}/payments/custom-provider/connect?locationId=${locationId}`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(connectPayload),
+    },
+  );
 
   const resText = await ghlResponse.text();
   console.log("GHL Connect Status:", ghlResponse.status);
   console.log("GHL Connect Response:", resText);
 
+  // Step C: Fetch effective provider config to verify GHL has persisted activation details
+  console.log("\nStep 3: Fetching effective provider config from GHL...");
+  const verifyRes = await fetch(
+    `${GHL_BASE}/payments/custom-provider/connect?locationId=${locationId}`,
+    {
+      method: "GET",
+      headers,
+    },
+  );
+  const verifyText = await verifyRes.text();
+  console.log("GHL Verify Status:", verifyRes.status);
+  console.log("GHL Verify Response:", verifyText);
+
   await dbClient.end();
 
   if (ghlResponse.ok) {
-    console.log("\nSUCCESS! Custom provider is connected and registered on GoHighLevel.");
+    console.log(
+      "\nSUCCESS! Custom provider is connected and registered on GoHighLevel.",
+    );
     console.log(`Your test publishable key is: ${testPublishableKey}`);
   } else {
     console.error("GHL Connect request failed.");

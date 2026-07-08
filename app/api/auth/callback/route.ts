@@ -1,25 +1,69 @@
-import { NextRequest, NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/ghl/oauth";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const error = searchParams.get("error");
+  const state = searchParams.get("state");
+  const expectedState = request.cookies.get("ghl_oauth_state")?.value;
+  const redirectUri = request.cookies.get("ghl_oauth_redirect_uri")?.value;
+
+  const clearOauthCookies = (response: NextResponse) => {
+    response.cookies.set("ghl_oauth_state", "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 0,
+      path: "/",
+    });
+    response.cookies.set("ghl_oauth_redirect_uri", "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 0,
+      path: "/",
+    });
+    return response;
+  };
 
   if (error) {
-    return NextResponse.json({ error: `GHL Installation Error: ${error}` }, { status: 400 });
+    return clearOauthCookies(
+      NextResponse.json(
+        { error: `GHL Installation Error: ${error}` },
+        { status: 400 },
+      ),
+    );
   }
 
   if (!code) {
-    return NextResponse.json({ error: "Missing authorization code" }, { status: 400 });
+    return clearOauthCookies(
+      NextResponse.json(
+        { error: "Missing authorization code" },
+        { status: 400 },
+      ),
+    );
+  }
+
+  if (!state || !expectedState || state !== expectedState) {
+    return clearOauthCookies(
+      NextResponse.json(
+        {
+          error:
+            "Invalid OAuth state. Restart the GoHighLevel installation flow.",
+        },
+        { status: 400 },
+      ),
+    );
   }
 
   try {
-    await exchangeCode(code);
-    
+    await exchangeCode(code, redirectUri);
+
     // Render a premium success page instructing the user that installation succeeded
-    return new NextResponse(
-      `<!DOCTYPE html>
+    return clearOauthCookies(
+      new NextResponse(
+        `<!DOCTYPE html>
       <html>
         <head>
           <title>App Installed Successfully</title>
@@ -108,14 +152,23 @@ export async function GET(request: NextRequest) {
           </div>
         </body>
       </html>`,
-      { headers: { "Content-Type": "text/html" } }
+        { headers: { "Content-Type": "text/html" } },
+      ),
     );
   } catch (err: unknown) {
     console.error("GHL OAuth callback error:", err);
-    const message = err instanceof Error ? err.message : "Failed to exchange authorization code";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
+    const rawMessage =
+      err instanceof Error
+        ? err.message
+        : "Failed to exchange authorization code";
+    const message = rawMessage.includes("invalid_grant")
+      ? "Failed to exchange GoHighLevel authorization code. The code may have expired, already been used, or the redirect URI may not exactly match the one configured in your app. Restart the installation flow from GoHighLevel and confirm the callback URL matches GHL_REDIRECT_URI exactly."
+      : rawMessage;
+    return clearOauthCookies(
+      NextResponse.json(
+        { error: message, details: rawMessage },
+        { status: 500 },
+      ),
     );
   }
 }

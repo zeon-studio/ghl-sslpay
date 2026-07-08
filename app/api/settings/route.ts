@@ -1,13 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
-import { decryptSSOToken } from "@/lib/ghl/sso";
-import { prisma } from "@/lib/db/prisma";
 import { encrypt } from "@/lib/crypto/aes";
-import { connectCustomProvider } from "@/lib/ghl/client";
+import { prisma } from "@/lib/db/prisma";
+import { connectCustomProvider, createProviderConfig } from "@/lib/ghl/client";
+import { decryptSSOToken } from "@/lib/ghl/sso";
 import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
-    const { token, sslczStoreId, sslczStorePassword, sslczEnvironment, providerType } = await request.json();
+    const {
+      token,
+      sslczStoreId,
+      sslczStorePassword,
+      sslczEnvironment,
+      providerType,
+    } = await request.json();
 
     if (!token) {
       return NextResponse.json({ error: "Missing SSO token" }, { status: 400 });
@@ -33,7 +39,7 @@ export async function POST(request: NextRequest) {
     if (!locationId) {
       return NextResponse.json(
         { error: "Unauthorized: Missing active location context" },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
@@ -61,8 +67,11 @@ export async function POST(request: NextRequest) {
         });
       } else {
         return NextResponse.json(
-          { error: "Application is not installed in this location. Please reinstall from GHL Marketplace." },
-          { status: 404 }
+          {
+            error:
+              "Application is not installed in this location. Please reinstall from GHL Marketplace.",
+          },
+          { status: 404 },
         );
       }
     }
@@ -72,14 +81,25 @@ export async function POST(request: NextRequest) {
     if (sslczStorePassword) {
       sslczStorePasswordEnc = encrypt(sslczStorePassword);
     } else if (!sslczStorePasswordEnc) {
-      return NextResponse.json({ error: "Store Password is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Store Password is required" },
+        { status: 400 },
+      );
     }
 
     // Generate keys if not already present
-    const liveApiKey = existing.liveApiKey || `live_key_${crypto.randomBytes(24).toString("hex")}`;
-    const livePublishableKey = existing.livePublishableKey || `live_pub_${crypto.randomBytes(24).toString("hex")}`;
-    const testApiKey = existing.testApiKey || `test_key_${crypto.randomBytes(24).toString("hex")}`;
-    const testPublishableKey = existing.testPublishableKey || `test_pub_${crypto.randomBytes(24).toString("hex")}`;
+    const liveApiKey =
+      existing.liveApiKey ||
+      `live_key_${crypto.randomBytes(24).toString("hex")}`;
+    const livePublishableKey =
+      existing.livePublishableKey ||
+      `live_pub_${crypto.randomBytes(24).toString("hex")}`;
+    const testApiKey =
+      existing.testApiKey ||
+      `test_key_${crypto.randomBytes(24).toString("hex")}`;
+    const testPublishableKey =
+      existing.testPublishableKey ||
+      `test_pub_${crypto.randomBytes(24).toString("hex")}`;
 
     // Update settings in database
     await prisma.locationProvider.update({
@@ -98,14 +118,8 @@ export async function POST(request: NextRequest) {
 
     // Call GHL Connect API to register this custom provider
     const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    
+
     const connectPayload = {
-      name: "SSLPay",
-      description: "Cards, bKash, Nagad, Rocket",
-      imageUrl: `${APP_URL}/logo.png`,
-      locationId,
-      paymentsUrl: `${APP_URL}/pay`,
-      queryUrl: `${APP_URL}/api/payments/query`,
       live: {
         apiKey: liveApiKey,
         publishableKey: livePublishableKey,
@@ -117,9 +131,22 @@ export async function POST(request: NextRequest) {
     };
 
     let ghlResponse = null;
-    if (process.env.NODE_ENV !== "production" && token === "test_sso_token") {
-      ghlResponse = { message: "Mock GHL Connect Success (Bypassed in local testing)" };
+    if (token === "test_sso_token") {
+      // test_sso_token is a dev bypass — never call real GHL API with a mock token
+      ghlResponse = {
+        message: "Mock GHL Connect Success (Bypassed for test_sso_token)",
+      };
     } else {
+      // Step A: ensure base provider config exists (prevents 422)
+      await createProviderConfig(locationId, {
+        name: "SSLPay",
+        description: "Cards, bKash, Nagad, Rocket",
+        imageUrl: `${APP_URL}/logo.png`,
+        paymentsUrl: `${APP_URL}/pay`,
+        queryUrl: `${APP_URL}/api/payments/query`,
+        supportsSubscriptionSchedule: providerType !== "OneTime",
+      });
+      // Step B: register API keys for this location
       ghlResponse = await connectCustomProvider(locationId, connectPayload);
     }
 
@@ -130,10 +157,8 @@ export async function POST(request: NextRequest) {
     });
   } catch (err: unknown) {
     console.error("Failed to save settings:", err);
-    const message = err instanceof Error ? err.message : "Failed to save settings";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error ? err.message : "Failed to save settings";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

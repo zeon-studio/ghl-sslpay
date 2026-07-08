@@ -2,12 +2,18 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    const base = process.env.GHL_BASE_URL || "https://marketplace.gohighlevel.com";
-    const redirectUri = process.env.GHL_REDIRECT_URI || `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/callback`;
+    const base =
+      process.env.GHL_BASE_URL || "https://marketplace.gohighlevel.com";
+    const redirectUri =
+      process.env.GHL_REDIRECT_URI ||
+      `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/callback`;
     const clientId = process.env.GHL_CLIENT_ID;
 
     if (!clientId) {
-      return NextResponse.json({ error: "Missing GHL_CLIENT_ID environment variable" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Missing GHL_CLIENT_ID environment variable" },
+        { status: 500 },
+      );
     }
 
     const scopes = [
@@ -40,9 +46,20 @@ export async function GET() {
       path: "/",
     });
 
+    response.cookies.set("ghl_oauth_redirect_uri", redirectUri, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 10,
+      path: "/",
+    });
+
     return response;
   } catch (err: unknown) {
     console.error("GHL OAuth initiation error:", err);
-    return NextResponse.json({ error: "Failed to initiate OAuth flow" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to initiate OAuth flow" },
+      { status: 500 },
+    );
   }
 }

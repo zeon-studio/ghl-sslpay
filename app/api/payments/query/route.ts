@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
 import { decrypt } from "@/lib/crypto/aes";
+import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 const QuerySchema = z.object({
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid request payload", details: parsed.error.issues },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -40,11 +40,13 @@ export async function POST(request: NextRequest) {
   });
 
   if (!provider) {
-    return NextResponse.json({ success: false, message: "Unauthorized: Invalid apiKey" }, { status: 401 });
+    return NextResponse.json(
+      { success: false, message: "Unauthorized: Invalid apiKey" },
+      { status: 401 },
+    );
   }
 
-  const isLive = provider.liveApiKey === apiKey;
-  const environment = isLive ? "live" : "sandbox";
+  const environment = provider.sslczEnvironment as "sandbox" | "live";
 
   // Log this query request for audit
   await prisma.webhookLog.create({
@@ -68,7 +70,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (!transaction) {
-      return NextResponse.json({ success: false, message: "Transaction not found" });
+      return NextResponse.json({
+        success: false,
+        message: "Transaction not found",
+      });
     }
 
     if (transaction.status === "VALID") {
@@ -98,7 +103,7 @@ export async function POST(request: NextRequest) {
     if (!chargeId) {
       return NextResponse.json(
         { success: false, message: "Missing chargeId (val_id) for refund" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -117,14 +122,21 @@ export async function POST(request: NextRequest) {
     try {
       const SSLCZ_BASE_URL =
         environment === "live"
-          ? process.env.SSLCZ_LIVE_BASE_URL || "https://securepay.sslcommerz.com"
-          : process.env.SSLCZ_SANDBOX_BASE_URL || "https://sandbox.sslcommerz.com";
+          ? process.env.SSLCZ_LIVE_BASE_URL ||
+            "https://securepay.sslcommerz.com"
+          : process.env.SSLCZ_SANDBOX_BASE_URL ||
+            "https://sandbox.sslcommerz.com";
 
       const storePassword = decrypt(provider.sslczStorePasswordEnc);
-      const amountToRefund = refundAmount ?? parseFloat(transaction.amount.toString());
+      const amountToRefund =
+        refundAmount ?? parseFloat(transaction.amount.toString());
 
-      const rawPayload = (transaction.rawGatewayPayload ?? {}) as Record<string, Record<string, string>>;
-      const bankTranId = transaction.bankTranId || rawPayload?.validationResponse?.bank_tran_id;
+      const rawPayload = (transaction.rawGatewayPayload ?? {}) as Record<
+        string,
+        Record<string, string>
+      >;
+      const bankTranId =
+        transaction.bankTranId || rawPayload?.validationResponse?.bank_tran_id;
 
       if (!bankTranId) {
         return NextResponse.json({
@@ -148,7 +160,7 @@ export async function POST(request: NextRequest) {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: refundParams.toString(),
-        }
+        },
       );
 
       const refundData = await refundResponse.json();
@@ -166,7 +178,10 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        return NextResponse.json({ success: true, message: "Refund initiated successfully" });
+        return NextResponse.json({
+          success: true,
+          message: "Refund initiated successfully",
+        });
       } else {
         return NextResponse.json({
           success: false,
@@ -175,10 +190,14 @@ export async function POST(request: NextRequest) {
       }
     } catch (err: unknown) {
       console.error("Refund API error:", err);
-      const message = err instanceof Error ? err.message : "Refund request failed";
+      const message =
+        err instanceof Error ? err.message : "Refund request failed";
       return NextResponse.json({ success: false, message });
     }
   }
 
-  return NextResponse.json({ success: false, message: "Unknown request type" }, { status: 400 });
+  return NextResponse.json(
+    { success: false, message: "Unknown request type" },
+    { status: 400 },
+  );
 }

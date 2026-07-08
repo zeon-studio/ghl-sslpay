@@ -91,6 +91,7 @@ pnpm db:migrate
 ```
 
 This applies all Prisma migrations and creates the required tables:
+
 - `LocationProvider` — per-location SSLCommerz credentials
 - `Transaction` — payment records with full lifecycle tracking
 - `Subscription` — GHL subscription metadata
@@ -120,7 +121,7 @@ pnpm start
 
 After deploying, you must register this app as a Custom Payment Provider inside GoHighLevel.
 
-### Provider Details to register:
+### Provider Details to register
 
 | Field | Value |
 |---|---|
@@ -131,20 +132,41 @@ After deploying, you must register this app as a Custom Payment Provider inside 
 | **Checkout URL** | `https://your-domain.com/pay` |
 | **Query URL** | `https://your-domain.com/api/payments/query` |
 
-### Registration via GHL Connect API
+### Registration via GHL Custom Provider APIs (v3)
+
+Step A: Create/update provider integration
 
 ```bash
-curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect" \
+curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/provider?locationId={location_id}" \
   -H "Authorization: Bearer {location_access_token}" \
+  -H "Version: v3" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "SSLCommerz",
     "description": "SSLCommerz payment gateway for Bangladesh",
     "imageUrl": "https://your-domain.com/logo.png",
-    "settingsUrl": "https://your-domain.com/settings",
-    "checkoutUrl": "https://your-domain.com/pay",
+    "paymentsUrl": "https://your-domain.com/pay",
     "queryUrl": "https://your-domain.com/api/payments/query",
-    "liveMode": false
+    "supportsSubscriptionSchedule": false
+  }'
+```
+
+Step B: Connect live/test API keys
+
+```bash
+curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect?locationId={location_id}" \
+  -H "Authorization: Bearer {location_access_token}" \
+  -H "Version: v3" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "live": {
+      "apiKey": "live_key_xxx",
+      "publishableKey": "live_pub_xxx"
+    },
+    "test": {
+      "apiKey": "test_key_xxx",
+      "publishableKey": "test_pub_xxx"
+    }
   }'
 ```
 
@@ -161,7 +183,7 @@ curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/conn
 | **SaaS Mode** | ⚠️ Partial | Checkout works; off-session charges not supported |
 | **Tokenized Off-Session Charges** | ❌ Not supported by default | Requires explicit approval from SSLCommerz Bangladesh |
 
-> To enable tokenized recurring charges, contact SSLCommerz at support@sslcommerz.com and request **card tokenization** activation on your store.
+> To enable tokenized recurring charges, contact SSLCommerz at <support@sslcommerz.com> and request **card tokenization** activation on your store.
 
 ---
 

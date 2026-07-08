@@ -3,7 +3,8 @@ import { prisma } from "../db/prisma";
 const GHL_CLIENT_ID = process.env.GHL_CLIENT_ID;
 const GHL_CLIENT_SECRET = process.env.GHL_CLIENT_SECRET;
 const GHL_REDIRECT_URI = process.env.GHL_REDIRECT_URI;
-const GHL_API_BASE_URL = process.env.GHL_API_BASE_URL || "https://services.leadconnectorhq.com";
+const GHL_API_BASE_URL =
+  process.env.GHL_API_BASE_URL || "https://services.leadconnectorhq.com";
 
 if (!GHL_CLIENT_ID || !GHL_CLIENT_SECRET || !GHL_REDIRECT_URI) {
   throw new Error("Missing GHL OAuth environment variables");
@@ -13,13 +14,15 @@ if (!GHL_CLIENT_ID || !GHL_CLIENT_SECRET || !GHL_REDIRECT_URI) {
  * Exchanges authorization code for access and refresh tokens,
  * and upserts the LocationProvider in the database.
  */
-export async function exchangeCode(code: string) {
+export async function exchangeCode(code: string, redirectUri?: string) {
+  const resolvedRedirectUri = redirectUri || GHL_REDIRECT_URI!;
+
   const params = new URLSearchParams({
     client_id: GHL_CLIENT_ID!,
     client_secret: GHL_CLIENT_SECRET!,
     grant_type: "authorization_code",
     code,
-    redirect_uri: GHL_REDIRECT_URI!,
+    redirect_uri: resolvedRedirectUri,
   });
 
   const response = await fetch(`${GHL_API_BASE_URL}/oauth/token`, {
@@ -32,7 +35,9 @@ export async function exchangeCode(code: string) {
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Failed to exchange GHL authorization code: ${response.status} - ${errText}`);
+    throw new Error(
+      `Failed to exchange GHL authorization code: ${response.status} - ${errText}`,
+    );
   }
 
   const data = await response.json();
@@ -90,7 +95,10 @@ export async function getAccessToken(locationId: string): Promise<string> {
 /**
  * Internal helper to exchange a GHL refresh token for a new set of tokens.
  */
-async function refreshAccessToken(locationId: string, refreshToken: string): Promise<string> {
+async function refreshAccessToken(
+  locationId: string,
+  refreshToken: string,
+): Promise<string> {
   const params = new URLSearchParams({
     client_id: GHL_CLIENT_ID!,
     client_secret: GHL_CLIENT_SECRET!,
@@ -108,7 +116,9 @@ async function refreshAccessToken(locationId: string, refreshToken: string): Pro
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Failed to refresh GHL access token for location ${locationId}: ${response.status} - ${errText}`);
+    throw new Error(
+      `Failed to refresh GHL access token for location ${locationId}: ${response.status} - ${errText}`,
+    );
   }
 
   const data = await response.json();

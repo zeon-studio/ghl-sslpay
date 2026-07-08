@@ -1,6 +1,7 @@
-import Link from "next/link";
-import "./home.css";
 import { prisma } from "@/lib/db/prisma";
+import Link from "next/link";
+import SyncProviderButton from "./components/SyncProviderButton";
+import "./home.css";
 
 export default async function HomePage() {
   // Read basic config from environment variables (safe server-side check)
@@ -139,63 +140,162 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Connected GoHighLevel Locations */}
         <section className="doc-section locations-section">
-          <h2>
-            <span>🔌</span> Connected GoHighLevel Locations
-          </h2>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "1.5rem",
+            }}
+          >
+            <h2 style={{ margin: 0 }}>
+              <span>🔌</span> Connected GoHighLevel Locations
+            </h2>
+            {connectedLocations.length > 0 && (
+              <div>
+                <p
+                  style={{
+                    fontSize: "0.75rem",
+                    color: "#64748b",
+                    margin: "0 0 0.35rem 0",
+                  }}
+                >
+                  Sync all to current URL
+                </p>
+                <SyncProviderButton />
+              </div>
+            )}
+          </div>
           {connectedLocations.length === 0 ? (
             <div className="no-locations-card">
               <p style={{ color: "#94a3b8", margin: 0 }}>
-                No sub-account locations connected yet. Click &quot;Connect Platform&quot; above to authorize the integration.
+                No sub-account locations connected yet. Click &quot;Connect
+                Platform&quot; above to authorize the integration.
               </p>
             </div>
           ) : (
-            <div className="locations-list" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {connectedLocations.map((loc: { id: number; locationId: string; sslczStoreId: string; sslczStorePasswordEnc: string; sslczEnvironment: string; testPublishableKey: string; livePublishableKey: string; createdAt: Date }) => {
-                const hasSslCredentials = !!(loc.sslczStoreId && loc.sslczStorePasswordEnc);
-                return (
-                  <div key={loc.id} className="location-item-card" style={{
-                    background: "rgba(255, 255, 255, 0.02)",
-                    border: "1px solid rgba(255, 255, 255, 0.06)",
-                    borderRadius: "12px",
-                    padding: "1.25rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.75rem"
-                  }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <span style={{ fontSize: "0.85rem", color: "#64748b" }}>Location ID:</span>
-                        <code style={{ marginLeft: "0.5rem", color: "#38bdf8", background: "rgba(56, 189, 248, 0.1)", padding: "0.2rem 0.5rem", borderRadius: "4px" }}>
-                          {loc.locationId}
-                        </code>
+            <div
+              className="locations-list"
+              style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+            >
+              {connectedLocations.map(
+                (loc: {
+                  id: number;
+                  locationId: string;
+                  sslczStoreId: string;
+                  sslczStorePasswordEnc: string;
+                  sslczEnvironment: string;
+                  testPublishableKey: string;
+                  livePublishableKey: string;
+                  createdAt: Date;
+                }) => {
+                  const hasSslCredentials = !!(
+                    loc.sslczStoreId && loc.sslczStorePasswordEnc
+                  );
+                  return (
+                    <div
+                      key={loc.id}
+                      className="location-item-card"
+                      style={{
+                        background: "rgba(255, 255, 255, 0.02)",
+                        border: "1px solid rgba(255, 255, 255, 0.06)",
+                        borderRadius: "12px",
+                        padding: "1.25rem",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.75rem",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                        }}
+                      >
+                        <div>
+                          <span
+                            style={{ fontSize: "0.85rem", color: "#64748b" }}
+                          >
+                            Location ID:
+                          </span>
+                          <code
+                            style={{
+                              marginLeft: "0.5rem",
+                              color: "#38bdf8",
+                              background: "rgba(56, 189, 248, 0.1)",
+                              padding: "0.2rem 0.5rem",
+                              borderRadius: "4px",
+                            }}
+                          >
+                            {loc.locationId}
+                          </code>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            padding: "0.25rem 0.6rem",
+                            borderRadius: "20px",
+                            background: hasSslCredentials
+                              ? "rgba(16, 185, 129, 0.1)"
+                              : "rgba(234, 179, 8, 0.1)",
+                            color: hasSslCredentials ? "#10b981" : "#eab308",
+                          }}
+                        >
+                          {hasSslCredentials
+                            ? "Configured"
+                            : "Credentials Missing"}
+                        </span>
                       </div>
-                      <span style={{
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        padding: "0.25rem 0.6rem",
-                        borderRadius: "20px",
-                        background: hasSslCredentials ? "rgba(16, 185, 129, 0.1)" : "rgba(234, 179, 8, 0.1)",
-                        color: hasSslCredentials ? "#10b981" : "#eab308"
-                      }}>
-                        {hasSslCredentials ? "Configured" : "Credentials Missing"}
-                      </span>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns:
+                            "repeat(auto-fit, minmax(200px, 1fr))",
+                          gap: "0.75rem",
+                          fontSize: "0.85rem",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        <div>
+                          <strong>Environment:</strong>{" "}
+                          <span
+                            style={{
+                              textTransform: "capitalize",
+                              color: "#ffffff",
+                            }}
+                          >
+                            {loc.sslczEnvironment || "N/A"}
+                          </span>
+                        </div>
+                        <div>
+                          <strong>Test Key:</strong>{" "}
+                          <code style={{ color: "#e2e8f0" }}>
+                            {loc.testPublishableKey || "N/A"}
+                          </code>
+                        </div>
+                        <div>
+                          <strong>Live Key:</strong>{" "}
+                          <code style={{ color: "#e2e8f0" }}>
+                            {loc.livePublishableKey || "N/A"}
+                          </code>
+                        </div>
+                      </div>
+                      {/* Per-location sync button */}
+                      <div
+                        style={{
+                          borderTop: "1px solid rgba(255,255,255,0.05)",
+                          paddingTop: "0.75rem",
+                        }}
+                      >
+                        <SyncProviderButton locationId={loc.locationId} />
+                      </div>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem", fontSize: "0.85rem", color: "#94a3b8" }}>
-                      <div>
-                        <strong>Environment:</strong> <span style={{ textTransform: "capitalize", color: "#ffffff" }}>{loc.sslczEnvironment || "N/A"}</span>
-                      </div>
-                      <div>
-                        <strong>Test Key:</strong> <code style={{ color: "#e2e8f0" }}>{loc.testPublishableKey || "N/A"}</code>
-                      </div>
-                      <div>
-                        <strong>Live Key:</strong> <code style={{ color: "#e2e8f0" }}>{loc.livePublishableKey || "N/A"}</code>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                },
+              )}
             </div>
           )}
         </section>
@@ -236,20 +336,37 @@ export default async function HomePage() {
                 <h3>Manual Connect Endpoint (Optional)</h3>
                 <p>
                   To manually connect or register the payment provider, trigger
-                  the Connect endpoint:
+                  the two-step provider endpoints:
                 </p>
                 <div className="code-block">
-                  {`curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect" \\
+                  {`# Step A: create/update provider integration\n
+curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/provider?locationId=<LOCATION_ID>" \\
   -H "Authorization: Bearer <GHL_ACCESS_TOKEN>" \\
+  -H "Version: v3" \\
   -H "Content-Type: application/json" \\
   -d '{
     "name": "SSLCommerz",
     "description": "SSLCommerz payment gateway for Bangladesh",
     "imageUrl": "${appUrl}/logo.png",
-    "settingsUrl": "${appUrl}/settings",
-    "checkoutUrl": "${appUrl}/pay",
+    "paymentsUrl": "${appUrl}/pay",
     "queryUrl": "${appUrl}/api/payments/query",
-    "liveMode": false
+    "supportsSubscriptionSchedule": false
+  }'
+
+# Step B: connect location API keys
+curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect?locationId=<LOCATION_ID>" \\
+  -H "Authorization: Bearer <GHL_ACCESS_TOKEN>" \\
+  -H "Version: v3" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "live": {
+      "apiKey": "live_key_xxx",
+      "publishableKey": "live_pub_xxx"
+    },
+    "test": {
+      "apiKey": "test_key_xxx",
+      "publishableKey": "test_pub_xxx"
+    }
   }'`}
                 </div>
               </div>

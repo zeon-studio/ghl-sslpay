@@ -1,5 +1,67 @@
 import type { NextConfig } from "next";
 
+const EXTRA_FRAME_ANCESTORS = (process.env.GHL_EXTRA_FRAME_ANCESTORS || "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+const APP_HOSTNAME = process.env.NEXT_PUBLIC_APP_URL
+  ? new URL(process.env.NEXT_PUBLIC_APP_URL).hostname
+  : "";
+
+const IS_TUNNEL_HOST = [
+  "tunnelmole.net",
+  "ngrok-free.app",
+  "ngrok.io",
+  "trycloudflare.com",
+  "loca.lt",
+  "localhost",
+  "127.0.0.1",
+].some((host) => APP_HOSTNAME === host || APP_HOSTNAME.endsWith(`.${host}`));
+
+const RELAX_FRAME_ANCESTORS =
+  process.env.GHL_RELAX_FRAME_ANCESTORS === "1" ||
+  process.env.NODE_ENV !== "production" ||
+  IS_TUNNEL_HOST;
+
+const GHL_FRAME_ANCESTORS = [
+  "'self'",
+  "https://gohighlevel.com",
+  "https://app.gohighlevel.com",
+  "https://*.gohighlevel.com",
+  "https://msgsndr.com",
+  "https://app.msgsndr.com",
+  "https://*.msgsndr.com",
+  "https://leadconnectorhq.com",
+  "https://*.leadconnectorhq.com",
+  "https://hlnexus.com",
+  "https://*.hlnexus.com",
+  ...EXTRA_FRAME_ANCESTORS,
+].join(" ");
+
+const EMBED_HEADERS = RELAX_FRAME_ANCESTORS
+  ? []
+  : [
+      {
+        key: "Content-Security-Policy",
+        value: `frame-ancestors ${GHL_FRAME_ANCESTORS}`,
+      },
+    ];
+
+const EMBED_HEADER_ROUTES = EMBED_HEADERS.length
+  ? [
+      {
+        // Allow the /pay and /settings pages to be embedded as iframes in GHL
+        source: "/pay/:path*",
+        headers: EMBED_HEADERS,
+      },
+      {
+        source: "/settings/:path*",
+        headers: EMBED_HEADERS,
+      },
+    ]
+  : [];
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -8,37 +70,22 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ],
-      },
-      {
-        // Allow the /pay and /settings pages to be embedded as iframes in GHL
-        source: "/pay",
-        headers: [
           {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'self' https://*.gohighlevel.com https://*.leadconnectorhq.com https://*.hlnexus.com",
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
           },
-          { key: "X-Frame-Options", value: "ALLOWALL" }, // Overrides global SAMEORIGIN for this page
         ],
       },
-      {
-        source: "/settings",
-        headers: [
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'self' https://*.gohighlevel.com https://*.leadconnectorhq.com https://*.hlnexus.com",
-          },
-          { key: "X-Frame-Options", value: "ALLOWALL" },
-        ],
-      },
+      ...EMBED_HEADER_ROUTES,
       {
         // IPN and query endpoints: strict CORS, no caching
         source: "/api/payments/(ipn|query|success|fail|cancel)",
         headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
+          {
+            key: "Cache-Control",
+            value: "no-store, no-cache, must-revalidate",
+          },
           { key: "Pragma", value: "no-cache" },
         ],
       },

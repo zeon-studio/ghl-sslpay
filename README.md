@@ -231,6 +231,48 @@ This validates all API endpoints without requiring real SSLCommerz credentials.
 
 ---
 
+## Admin Scripts
+
+One-off CLI tools for manual operations. These are **not** part of the app runtime.
+
+### `scripts/connect-location.js` — Manual location registration
+
+Directly seeds SSLCommerz credentials into the database and re-registers a location
+with GHL's Custom Provider APIs. Useful when the settings UI flow fails or you need
+to force-reconnect a location from the command line.
+
+```bash
+node scripts/connect-location.js <locationId> <storeId> <storePassword> [sandbox|live]
+```
+
+**Example:**
+```bash
+node scripts/connect-location.js rqLIPNG5ot0rHYaQezOk zeons6a4369dfb801d "zeons6a4369dfb801d@ssl" sandbox
+```
+
+**What it does:**
+1. Looks up the existing `LocationProvider` row in the DB
+2. Generates or reuses API keys (`test_key_*`, `test_pub_*`, `live_key_*`, `live_pub_*`)
+3. Encrypts and stores the SSLCommerz password (AES-256-GCM)
+4. Calls `POST /payments/custom-provider/provider` (Step A — base config)
+5. Calls `POST /payments/custom-provider/connect` (Step B — API keys)
+6. Calls `GET /payments/custom-provider/connect` to verify the stored config
+
+> Requires `DATABASE_URL`, `ENCRYPTION_KEY`, and `NEXT_PUBLIC_APP_URL` in your `.env`.
+> If the location has no `ghlAccessToken` in the DB, it skips the GHL API calls and only updates the DB.
+
+### `scripts/verify-sandbox.mjs` — End-to-end API verification
+
+Runs a suite of checks against all API endpoints to confirm the app is wired up correctly.
+
+```bash
+BASE_URL=http://localhost:3000 TEST_API_KEY=test_pub_xxx node scripts/verify-sandbox.mjs
+# or via pnpm shortcut:
+BASE_URL=http://localhost:3000 pnpm verify
+```
+
+---
+
 ## Project Structure
 
 ```
@@ -267,7 +309,8 @@ ghl-sslpay/
 │   ├── schema.prisma                # Database schema
 │   └── migrations/                  # Migration files
 ├── scripts/
-│   └── verify-sandbox.mjs           # End-to-end verification script
+│   ├── connect-location.js          # Manual location seed & GHL registration
+│   └── verify-sandbox.mjs           # End-to-end API verification
 ├── proxy.ts                         # Rate limiting & security middleware
 ├── next.config.ts                   # Security headers & frame policy
 └── .npmrc                           # pnpm build script allowlist

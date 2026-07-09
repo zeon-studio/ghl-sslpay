@@ -24,8 +24,6 @@ export default async function HomePage() {
     console.error("Failed to fetch location providers:", err);
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
   return (
     <div className="home-container">
       <div className="home-card">
@@ -36,18 +34,20 @@ export default async function HomePage() {
             <p>SSLCommerz Custom Payment Provider for GoHighLevel</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo.png"
-            alt="SSLPay Logo"
-            className="home-logo"
-          />
+          <img src="/logo.png" alt="SSLPay Logo" className="home-logo" />
         </header>
 
         {/* Quick Links */}
         <div className="quick-links">
-          <a href="/api/auth/ghl" className="link-btn primary">
-            🔌 Connect Platform
-          </a>
+          {connectedLocations.length > 0 ? (
+            <a href="/api/auth/ghl" className="link-btn success">
+              ✅ Platform Connected
+            </a>
+          ) : (
+            <a href="/api/auth/ghl" className="link-btn primary">
+              🔌 Connect Platform
+            </a>
+          )}
           <Link href="/settings?sso_token=test_sso_token" className="link-btn">
             ⚙️ Setup Settings Panel
           </Link>
@@ -57,14 +57,6 @@ export default async function HomePage() {
           >
             💳 Try Checkout Iframe
           </Link>
-          <a
-            href="https://github.com/somrat/GoHighLevel"
-            target="_blank"
-            rel="noreferrer"
-            className="link-btn"
-          >
-            📂 View Code Repository
-          </a>
         </div>
 
         {/* Integration Status Grid */}
@@ -127,17 +119,6 @@ export default async function HomePage() {
               authenticated cipher.
             </p>
           </div>
-
-          <div className="status-card">
-            <div className="status-title">
-              <span>🛡️</span> Security Hardening
-            </div>
-            <div className="status-value connected">Enabled</div>
-            <p className="status-desc">
-              Rate limiting (Next.js proxy middleware) & frame policies
-              configured.
-            </p>
-          </div>
         </section>
 
         <section className="doc-section locations-section">
@@ -152,20 +133,6 @@ export default async function HomePage() {
             <h2 style={{ margin: 0 }}>
               <span>🔌</span> Connected GoHighLevel Locations
             </h2>
-            {connectedLocations.length > 0 && (
-              <div>
-                <p
-                  style={{
-                    fontSize: "0.75rem",
-                    color: "#64748b",
-                    margin: "0 0 0.35rem 0",
-                  }}
-                >
-                  Sync all to current URL
-                </p>
-                <SyncProviderButton />
-              </div>
-            )}
           </div>
           {connectedLocations.length === 0 ? (
             <div className="no-locations-card">
@@ -272,13 +239,25 @@ export default async function HomePage() {
                         </div>
                         <div>
                           <strong>Test Key:</strong>{" "}
-                          <code style={{ color: "#e2e8f0" }}>
+                          <code
+                            style={{
+                              color: "#e2e8f0",
+                              wordBreak: "break-all",
+                              whiteSpace: "normal",
+                            }}
+                          >
                             {loc.testPublishableKey || "N/A"}
                           </code>
                         </div>
                         <div>
                           <strong>Live Key:</strong>{" "}
-                          <code style={{ color: "#e2e8f0" }}>
+                          <code
+                            style={{
+                              color: "#e2e8f0",
+                              wordBreak: "break-all",
+                              whiteSpace: "normal",
+                            }}
+                          >
                             {loc.livePublishableKey || "N/A"}
                           </code>
                         </div>
@@ -298,80 +277,6 @@ export default async function HomePage() {
               )}
             </div>
           )}
-        </section>
-
-        {/* Step-by-Step Setup Guide */}
-        <section className="doc-section">
-          <h2>
-            <span>🚀</span> GoHighLevel Custom Provider Registration
-          </h2>
-          <div className="doc-list">
-            <div className="doc-item">
-              <div className="doc-number">1</div>
-              <div className="doc-content">
-                <h3>Define App Details</h3>
-                <p>
-                  Register the following redirect endpoint URL inside your
-                  GoHighLevel developer portal:
-                </p>
-                <div className="code-block">{`${appUrl}/api/auth/callback`}</div>
-              </div>
-            </div>
-
-            <div className="doc-item">
-              <div className="doc-number">2</div>
-              <div className="doc-content">
-                <h3>Automatic Iframe Configuration</h3>
-                <p>
-                  GHL mounts the settings panel in the Location settings. When
-                  the merchant inputs their SSLCommerz credentials and saves,
-                  the integration automatically triggers the Connect API.
-                </p>
-              </div>
-            </div>
-
-            <div className="doc-item">
-              <div className="doc-number">3</div>
-              <div className="doc-content">
-                <h3>Manual Connect Endpoint (Optional)</h3>
-                <p>
-                  To manually connect or register the payment provider, trigger
-                  the two-step provider endpoints:
-                </p>
-                <div className="code-block">
-                  {`# Step A: create/update provider integration\n
-curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/provider?locationId=<LOCATION_ID>" \\
-  -H "Authorization: Bearer <GHL_ACCESS_TOKEN>" \\
-  -H "Version: v3" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "name": "SSLCommerz",
-    "description": "SSLCommerz payment gateway for Bangladesh",
-    "imageUrl": "${appUrl}/logo.png",
-    "paymentsUrl": "${appUrl}/pay",
-    "queryUrl": "${appUrl}/api/payments/query",
-    "supportsSubscriptionSchedule": false
-  }'
-
-# Step B: connect location API keys
-curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/connect?locationId=<LOCATION_ID>" \\
-  -H "Authorization: Bearer <GHL_ACCESS_TOKEN>" \\
-  -H "Version: v3" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "live": {
-      "apiKey": "live_key_xxx",
-      "publishableKey": "live_pub_xxx"
-    },
-    "test": {
-      "apiKey": "test_key_xxx",
-      "publishableKey": "test_pub_xxx"
-    }
-  }'`}
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
       </div>
     </div>

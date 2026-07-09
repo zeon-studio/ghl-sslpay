@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import "./pay.css";
 
 const IS_DEBUG =
   typeof window !== "undefined" &&
@@ -689,36 +688,36 @@ function CheckoutPageComponent() {
     });
   };
 
+  // Shared input style
+  const devInputClass =
+    "block w-full mt-1 px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 text-xs box-border outline-none";
+
   if (devMode) {
     return (
-      <div className="checkout-container">
-        <div className="checkout-card" style={{ maxWidth: "420px" }}>
-          <div className="pulsing-logo">
+      <div className="min-h-screen flex items-center justify-center bg-transparent text-slate-100 p-6 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="bg-slate-800/70 backdrop-blur-xl border border-white/8 rounded-[20px] p-10 max-w-105 w-full shadow-[0_20px_25px_-5px_rgba(0,0,0,0.3),0_10px_10px_-5px_rgba(0,0,0,0.3)] text-center animate-fade-in">
+          {/* Pulsing logo */}
+          <div className="relative w-18 h-18 mx-auto mb-6 flex items-center justify-center" style={{ width: 72, height: 72 }}>
+            <div className="absolute inset-0 rounded-full bg-indigo-500/15 animate-pulse-ring" />
             <Image
               src="/logo.png"
               alt="SSLCommerz"
               width={64}
               height={64}
-              className="checkout-logo-img"
+              className="rounded-xl z-10 shadow-[0_4px_10px_rgba(0,0,0,0.2)]"
             />
           </div>
-          <h1 className="checkout-title">Test Harness</h1>
-          <p
-            className="checkout-subtitle"
-            style={{ color: "#facc15", marginBottom: "1.5rem" }}
-          >
+
+          <h1 className="text-[1.35rem] font-bold text-white mb-2">Test Harness</h1>
+          <p className="text-sm text-yellow-400 mb-6">
             🛠 Dev Mode — Simulate a payment
           </p>
+
           <form
             onSubmit={handleDevSubmit}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.75rem",
-              textAlign: "left",
-            }}
+            className="flex flex-col gap-3 text-left"
           >
-            <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+            <label className="text-xs text-slate-400">
               Publishable Key (testPublishableKey from DB)
               <input
                 type="text"
@@ -728,28 +727,12 @@ function CheckoutPageComponent() {
                 }
                 placeholder="test_pub_..."
                 required
-                style={{
-                  display: "block",
-                  width: "100%",
-                  marginTop: "0.25rem",
-                  padding: "0.5rem 0.75rem",
-                  borderRadius: "8px",
-                  border: "1px solid #334155",
-                  background: "#0f172a",
-                  color: "#e2e8f0",
-                  fontSize: "0.8rem",
-                  boxSizing: "border-box",
-                }}
+                className={devInputClass}
               />
             </label>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "0.5rem",
-              }}
-            >
-              <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-slate-400">
                 Amount
                 <input
                   type="number"
@@ -758,21 +741,10 @@ function CheckoutPageComponent() {
                     setDevForm((p) => ({ ...p, amount: e.target.value }))
                   }
                   required
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    marginTop: "0.25rem",
-                    padding: "0.5rem 0.75rem",
-                    borderRadius: "8px",
-                    border: "1px solid #334155",
-                    background: "#0f172a",
-                    color: "#e2e8f0",
-                    fontSize: "0.8rem",
-                    boxSizing: "border-box",
-                  }}
+                  className={devInputClass}
                 />
               </label>
-              <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+              <label className="text-xs text-slate-400">
                 Currency
                 <input
                   type="text"
@@ -781,22 +753,12 @@ function CheckoutPageComponent() {
                     setDevForm((p) => ({ ...p, currency: e.target.value }))
                   }
                   required
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    marginTop: "0.25rem",
-                    padding: "0.5rem 0.75rem",
-                    borderRadius: "8px",
-                    border: "1px solid #334155",
-                    background: "#0f172a",
-                    color: "#e2e8f0",
-                    fontSize: "0.8rem",
-                    boxSizing: "border-box",
-                  }}
+                  className={devInputClass}
                 />
               </label>
             </div>
-            <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+
+            <label className="text-xs text-slate-400">
               Customer Name
               <input
                 type="text"
@@ -804,21 +766,11 @@ function CheckoutPageComponent() {
                 onChange={(e) =>
                   setDevForm((p) => ({ ...p, customerName: e.target.value }))
                 }
-                style={{
-                  display: "block",
-                  width: "100%",
-                  marginTop: "0.25rem",
-                  padding: "0.5rem 0.75rem",
-                  borderRadius: "8px",
-                  border: "1px solid #334155",
-                  background: "#0f172a",
-                  color: "#e2e8f0",
-                  fontSize: "0.8rem",
-                  boxSizing: "border-box",
-                }}
+                className={devInputClass}
               />
             </label>
-            <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+
+            <label className="text-xs text-slate-400">
               Customer Email
               <input
                 type="email"
@@ -826,21 +778,11 @@ function CheckoutPageComponent() {
                 onChange={(e) =>
                   setDevForm((p) => ({ ...p, customerEmail: e.target.value }))
                 }
-                style={{
-                  display: "block",
-                  width: "100%",
-                  marginTop: "0.25rem",
-                  padding: "0.5rem 0.75rem",
-                  borderRadius: "8px",
-                  border: "1px solid #334155",
-                  background: "#0f172a",
-                  color: "#e2e8f0",
-                  fontSize: "0.8rem",
-                  boxSizing: "border-box",
-                }}
+                className={devInputClass}
               />
             </label>
-            <label style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
+
+            <label className="text-xs text-slate-400">
               Customer Phone
               <input
                 type="text"
@@ -848,33 +790,13 @@ function CheckoutPageComponent() {
                 onChange={(e) =>
                   setDevForm((p) => ({ ...p, customerPhone: e.target.value }))
                 }
-                style={{
-                  display: "block",
-                  width: "100%",
-                  marginTop: "0.25rem",
-                  padding: "0.5rem 0.75rem",
-                  borderRadius: "8px",
-                  border: "1px solid #334155",
-                  background: "#0f172a",
-                  color: "#e2e8f0",
-                  fontSize: "0.8rem",
-                  boxSizing: "border-box",
-                }}
+                className={devInputClass}
               />
             </label>
+
             <button
               type="submit"
-              style={{
-                marginTop: "0.5rem",
-                padding: "0.75rem",
-                borderRadius: "10px",
-                background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: "0.95rem",
-                border: "none",
-                cursor: "pointer",
-              }}
+              className="mt-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[0.95rem] border-none cursor-pointer transition-colors"
             >
               🚀 Initiate Test Payment
             </button>
@@ -885,62 +807,55 @@ function CheckoutPageComponent() {
   }
 
   return (
-    <div className="checkout-container">
-      <div className="checkout-card">
-        <div className="pulsing-logo">
+    <div className="min-h-screen flex items-center justify-center bg-transparent text-slate-100 p-6 font-['Plus_Jakarta_Sans',sans-serif]">
+      <div className="bg-slate-800/70 backdrop-blur-xl border border-white/8 rounded-[20px] p-10 max-w-112.5 w-full shadow-[0_20px_25px_-5px_rgba(0,0,0,0.3),0_10px_10px_-5px_rgba(0,0,0,0.3)] text-center animate-fade-in">
+
+        {/* Pulsing logo */}
+        <div className="relative mx-auto mb-6 flex items-center justify-center" style={{ width: 72, height: 72 }}>
+          <div className="absolute inset-0 rounded-full bg-indigo-500/15 animate-pulse-ring" />
           <Image
             src="/logo.png"
             alt="SSLCommerz"
-            width={64}
-            height={64}
-            className="checkout-logo-img"
+            width={50}
+            height={50}
+            className="rounded-xl z-10 shadow-[0_4px_10px_rgba(0,0,0,0.2)]"
           />
         </div>
 
-        <h1 className="checkout-title">SSLCommerz Checkout</h1>
+        <h1 className="text-[1.35rem] font-bold text-white mb-2">SSLCommerz Checkout</h1>
 
         {error ? (
-          <div className="checkout-error">
+          <div className="bg-red-500/8 border border-red-500/20 text-red-300 px-4 py-4 rounded-xl text-sm leading-relaxed mt-4">
             <strong>Error:</strong> {error}
           </div>
         ) : (
           <>
-            <p className="checkout-subtitle">{statusText}</p>
+            <p className="text-sm text-slate-400 mb-8 leading-relaxed">{statusText}</p>
+
             {gatewayUrl ? (
-              <div style={{ textAlign: "center", margin: "1.5rem 0" }}>
+              <div className="text-center my-6">
                 <a
                   href={gatewayUrl}
                   target="_self"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                    color: "#ffffff",
-                    textDecoration: "none",
-                    fontWeight: 700,
-                    fontSize: "0.95rem",
-                    padding: "0.75rem 1.5rem",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 12px rgba(2, 132, 199, 0.3)",
-                    transition: "all 0.2s ease-in-out",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
+                  className="inline-flex items-center justify-center bg-sky-600 hover:bg-sky-500 text-white no-underline font-bold text-[0.95rem] px-6 py-3 rounded-lg shadow-[0_4px_12px_rgba(2,132,199,0.3)] transition-all duration-200 border-none cursor-pointer hover:-translate-y-px"
                 >
-                  💳 Proceed to Pay {paymentProps ? `${paymentProps.currency.toUpperCase()} ${paymentProps.amount}` : ""}
+                  💳 Proceed to Pay{" "}
+                  {paymentProps
+                    ? `${paymentProps.currency.toUpperCase()} ${paymentProps.amount}`
+                    : ""}
                 </a>
               </div>
             ) : (
               (polling || !completed) && (
-                <div className="progress-bar-container">
-                  <div className="progress-bar-fill"></div>
+                <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden mb-4">
+                  <div className="h-full bg-indigo-600 rounded-full animate-loading-progress" />
                 </div>
               )
             )}
-            <div className="secure-badge">
+
+            <div className="inline-flex items-center gap-2 bg-emerald-500/8 border border-emerald-500/20 text-emerald-400 px-4 py-2 rounded-full text-xs font-semibold mb-6">
               <svg
-                className="secure-icon"
+                className="w-3.5 h-3.5"
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
                 fill="currentColor"
@@ -959,39 +874,15 @@ function CheckoutPageComponent() {
 
       {/* Debug overlay — visible only when ?debug is in URL */}
       {IS_DEBUG && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            background: "rgba(0,0,0,0.92)",
-            color: "#86efac",
-            fontFamily: "monospace",
-            fontSize: "11px",
-            padding: "0.5rem",
-            maxHeight: "40vh",
-            overflowY: "auto",
-            zIndex: 9999,
-            borderTop: "1px solid #166534",
-          }}
-        >
-          <div
-            style={{
-              color: "#fbbf24",
-              fontWeight: 700,
-              marginBottom: "0.25rem",
-            }}
-          >
-            🛠 SSLPay Debug Log
-          </div>
+        <div className="fixed bottom-0 left-0 right-0 bg-black/92 text-green-300 font-mono text-[11px] p-2 max-h-[40vh] overflow-y-auto z-9999 border-t border-green-900">
+          <div className="text-yellow-400 font-bold mb-1">🛠 SSLPay Debug Log</div>
           {debugLog.length === 0 ? (
-            <div style={{ color: "#6b7280" }}>Waiting for messages...</div>
+            <div className="text-gray-500">Waiting for messages...</div>
           ) : (
             debugLog.map((msg, i) => (
               <div
                 key={i}
-                style={{ borderBottom: "1px solid #1f2937", padding: "2px 0" }}
+                className="border-b border-gray-800 py-0.5"
               >
                 {msg}
               </div>

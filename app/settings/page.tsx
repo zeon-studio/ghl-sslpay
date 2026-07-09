@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import "./settings.css";
 
 interface SettingsState {
   sslczStoreId: string;
@@ -161,15 +160,16 @@ export default function SettingsPage() {
     }
   };
 
+  // Loading state
   if (loading) {
     return (
-      <div className="container">
-        <div className="card auth-state">
-          <div className="spinner"></div>
-          <h2 style={{ margin: "0 0 0.5rem 0", fontSize: "1.25rem", color: "#ffffff" }}>
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4 py-8 box-border font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-lg w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-12 h-12 border-4 border-white/8 border-l-indigo-500 rounded-full animate-spin mb-6" />
+          <h2 className="text-xl font-semibold text-white mb-2">
             Authenticating with GoHighLevel...
           </h2>
-          <p style={{ margin: 0, color: "#94a3b8", fontSize: "0.9rem" }}>
+          <p className="text-slate-400 text-sm">
             Please wait while we establish a secure session.
           </p>
         </div>
@@ -177,31 +177,19 @@ export default function SettingsPage() {
     );
   }
 
+  // Error state (not authenticated)
   if (error && !authenticated) {
     return (
-      <div className="container">
-        <div className="card auth-state">
-          <div
-            style={{
-              width: "64px",
-              height: "64px",
-              background: "rgba(239, 68, 68, 0.1)",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-              color: "#ef4444",
-              borderRadius: "50%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              margin: "0 auto 1.5rem auto",
-            }}
-          >
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4 py-8 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-lg w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-16 h-16 bg-red-500/10 border border-red-500/30 text-red-500 rounded-full flex items-center justify-center mb-6 mx-auto">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth="2.5"
               stroke="currentColor"
-              style={{ width: "32px", height: "32px" }}
+              className="w-8 h-8"
             >
               <path
                 strokeLinecap="round"
@@ -210,41 +198,45 @@ export default function SettingsPage() {
               />
             </svg>
           </div>
-          <h2 style={{ margin: "0 0 1rem 0", fontSize: "1.25rem", color: "#ffffff" }}>
-            Connection Error
-          </h2>
-          <p style={{ margin: 0, color: "#94a3b8", fontSize: "0.9rem" }}>{error}</p>
+          <h2 className="text-xl font-semibold text-white mb-4">Connection Error</h2>
+          <p className="text-slate-400 text-sm">{error}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="container">
-      <div className="card">
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4 py-8 font-['Plus_Jakarta_Sans',sans-serif]">
+      <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-150 w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up">
+
         {/* Header */}
-        <div className="logo-container">
-          <div className="logo-title">
-            <h1>SSLCommerz Gateway</h1>
-            <p>GoHighLevel Payment Middleware Settings</p>
+        <div className="flex items-center justify-between mb-10 border-b border-white/6 pb-6">
+          <div className="flex flex-col">
+            <h1 className="text-[1.75rem] font-bold m-0 text-sky-400">
+              SSLCommerz Gateway
+            </h1>
+            <p className="text-sm text-slate-400 mt-0.5">
+              GoHighLevel Payment Middleware Settings
+            </p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo.png"
             alt="SSLPay Logo"
-            className="logo-img"
+            className="w-14 h-14 rounded-[14px] shadow-[0_4px_12px_rgba(0,0,0,0.3)] object-contain bg-white/3 border border-white/8"
           />
         </div>
 
+        {/* Error banner */}
         {error && (
-          <div className="error-message">
+          <div className="bg-red-500/8 border border-red-500/20 text-red-300 px-4 py-3.5 rounded-xl text-sm mb-6 flex items-center gap-2">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth="2"
               stroke="currentColor"
-              style={{ width: "20px", height: "20px", flexShrink: 0 }}
+              className="w-5 h-5 shrink-0"
             >
               <path
                 strokeLinecap="round"
@@ -256,15 +248,16 @@ export default function SettingsPage() {
           </div>
         )}
 
+        {/* Success banner */}
         {success && (
-          <div className="success-message">
+          <div className="bg-emerald-500/8 border border-emerald-500/20 text-emerald-300 px-4 py-3.5 rounded-xl text-sm mb-6 flex items-center gap-2">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth="2"
               stroke="currentColor"
-              style={{ width: "20px", height: "20px", flexShrink: 0 }}
+              className="w-5 h-5 shrink-0"
             >
               <path
                 strokeLinecap="round"
@@ -278,20 +271,22 @@ export default function SettingsPage() {
 
         <form onSubmit={handleSubmit}>
           {/* Location badge */}
-          <div className="form-group" style={{ marginBottom: "1.25rem" }}>
-            <label style={{ fontSize: "0.8rem", color: "#475569", fontWeight: "normal" }}>
+          <div className="mb-5 flex flex-col">
+            <label className="text-xs text-slate-500 font-normal">
               Active Location:{" "}
-              <strong style={{ color: "#94a3b8" }}>{locationId || "Unknown"}</strong>
+              <strong className="text-slate-400">{locationId || "Unknown"}</strong>
             </label>
           </div>
 
           {/* Store ID */}
-          <div className="form-group">
-            <label htmlFor="sslczStoreId">SSLCommerz Store ID</label>
+          <div className="mb-7 flex flex-col">
+            <label htmlFor="sslczStoreId" className="text-sm font-semibold text-slate-300 mb-2.5">
+              SSLCommerz Store ID
+            </label>
             <input
               type="text"
               id="sslczStoreId"
-              className="form-control"
+              className="bg-slate-900/65 border border-white/8 rounded-xl px-4 py-3.5 text-[0.95rem] text-white outline-none transition-all w-full focus:border-indigo-500 focus:shadow-[0_0_0_3px_rgba(99,102,241,0.2)] focus:bg-slate-900/80 placeholder:text-slate-600"
               placeholder="e.g. testbox123"
               value={form.sslczStoreId}
               onChange={(e) =>
@@ -302,22 +297,18 @@ export default function SettingsPage() {
           </div>
 
           {/* Store Password */}
-          <div className="form-group">
-            <label htmlFor="sslczStorePassword">
+          <div className="mb-7 flex flex-col">
+            <label htmlFor="sslczStorePassword" className="text-sm font-semibold text-slate-300 mb-2.5">
               SSLCommerz Store Password{" "}
               {form.hasPassword && (
-                <span style={{ color: "#10b981", fontSize: "0.8rem" }}>
-                  (Already Saved)
-                </span>
+                <span className="text-emerald-400 text-xs">(Already Saved)</span>
               )}
             </label>
             <input
               type="password"
               id="sslczStorePassword"
-              className="form-control"
-              placeholder={
-                form.hasPassword ? "••••••••••••••••" : "Enter your store password"
-              }
+              className="bg-slate-900/65 border border-white/8 rounded-xl px-4 py-3.5 text-[0.95rem] text-white outline-none transition-all w-full focus:border-indigo-500 focus:shadow-[0_0_0_3px_rgba(99,102,241,0.2)] focus:bg-slate-900/80 placeholder:text-slate-600"
+              placeholder={form.hasPassword ? "••••••••••••••••" : "Enter your store password"}
               value={form.sslczStorePassword}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, sslczStorePassword: e.target.value }))
@@ -327,44 +318,44 @@ export default function SettingsPage() {
           </div>
 
           {/* Environment Toggle */}
-          <div className="form-group">
-            <label>Gateway Environment</label>
-            <div className="radio-group">
-              <div
-                role="button"
-                tabIndex={0}
-                className={`radio-btn ${form.sslczEnvironment === "sandbox" ? "active" : ""}`}
-                onClick={() =>
-                  setForm((prev) => ({ ...prev, sslczEnvironment: "sandbox" }))
-                }
-                onKeyDown={(e) => e.key === "Enter" && setForm((prev) => ({ ...prev, sslczEnvironment: "sandbox" }))}
-              >
-                🧪 Sandbox
-              </div>
-              <div
-                role="button"
-                tabIndex={0}
-                className={`radio-btn ${form.sslczEnvironment === "live" ? "active" : ""}`}
-                onClick={() =>
-                  setForm((prev) => ({ ...prev, sslczEnvironment: "live" }))
-                }
-                onKeyDown={(e) => e.key === "Enter" && setForm((prev) => ({ ...prev, sslczEnvironment: "live" }))}
-              >
-                🚀 Live Production
-              </div>
+          <div className="mb-7 flex flex-col">
+            <label className="text-sm font-semibold text-slate-300 mb-2.5">Gateway Environment</label>
+            <div className="grid grid-cols-2 gap-4">
+              {(["sandbox", "live"] as const).map((env) => (
+                <div
+                  key={env}
+                  role="button"
+                  tabIndex={0}
+                  className={`bg-slate-900/45 border rounded-xl py-3.5 text-center cursor-pointer font-semibold text-sm transition-all select-none ${
+                    form.sslczEnvironment === env
+                      ? "bg-indigo-500/12 border-indigo-500 text-indigo-200 shadow-[0_0_0_3px_rgba(99,102,241,0.1)]"
+                      : "border-white/8 text-slate-400 hover:border-white/20 hover:bg-white/3 hover:text-slate-300"
+                  }`}
+                  onClick={() => setForm((prev) => ({ ...prev, sslczEnvironment: env }))}
+                  onKeyDown={(e) =>
+                    e.key === "Enter" && setForm((prev) => ({ ...prev, sslczEnvironment: env }))
+                  }
+                >
+                  {env === "sandbox" ? "🧪 Sandbox" : "🚀 Live Production"}
+                </div>
+              ))}
             </div>
           </div>
 
           {/* Provider Type */}
-          <div className="form-group">
-            <label>Provider Capability</label>
-            <div className="radio-group-three">
+          <div className="mb-7 flex flex-col">
+            <label className="text-sm font-semibold text-slate-300 mb-2.5">Provider Capability</label>
+            <div className="grid grid-cols-3 gap-3">
               {(["OneTime", "Recurring", "SaaSMode"] as const).map((type) => (
                 <div
                   key={type}
                   role="button"
                   tabIndex={0}
-                  className={`radio-btn ${form.providerType === type ? "active" : ""}`}
+                  className={`bg-slate-900/45 border rounded-xl py-3.5 text-center cursor-pointer font-semibold text-[0.9rem] transition-all select-none ${
+                    form.providerType === type
+                      ? "bg-indigo-500/12 border-indigo-500 text-indigo-200 shadow-[0_0_0_3px_rgba(99,102,241,0.1)]"
+                      : "border-white/8 text-slate-400 hover:border-white/20 hover:bg-white/3 hover:text-slate-300"
+                  }`}
                   onClick={() => setForm((prev) => ({ ...prev, providerType: type }))}
                   onKeyDown={(e) =>
                     e.key === "Enter" &&
@@ -381,14 +372,14 @@ export default function SettingsPage() {
 
           {/* Tokenization Warning */}
           {form.providerType !== "OneTime" && (
-            <div className="alert">
+            <div className="bg-yellow-500/6 border border-yellow-500/18 text-yellow-300 px-5 py-4 rounded-2xl text-sm leading-relaxed mt-6 flex gap-3 items-start">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth="2"
                 stroke="currentColor"
-                className="alert-svg"
+                className="w-5 h-5 shrink-0 text-yellow-500"
               >
                 <path
                   strokeLinecap="round"
@@ -405,7 +396,11 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <button type="submit" className="submit-btn" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full mt-6 bg-indigo-600 text-white border-none rounded-xl px-8 py-4 text-base font-semibold cursor-pointer transition-all shadow-[0_4px_14px_rgba(79,70,229,0.35)] hover:not-disabled:-translate-y-px hover:not-disabled:bg-indigo-500 hover:not-disabled:shadow-[0_6px_20px_rgba(79,70,229,0.45)] active:not-disabled:translate-y-0 disabled:bg-white/4 disabled:border disabled:border-white/5 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none"
+          >
             {submitting ? "Saving & Connecting..." : "Save Settings & Connect Provider"}
           </button>
         </form>

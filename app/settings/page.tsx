@@ -231,12 +231,8 @@ export default function SettingsPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo.png"
-            alt="SSLCommerz Logo"
+            alt="SSLPay Logo"
             className="logo-img"
-            onError={(e) => {
-              e.currentTarget.src =
-                "https://sandbox.sslcommerz.com/gwprocess/images/logo.png";
-            }}
           />
         </div>
 

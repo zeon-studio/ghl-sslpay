@@ -37,8 +37,8 @@ export default async function HomePage() {
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="https://sandbox.sslcommerz.com/gwprocess/images/logo.png"
-            alt="SSLCommerz Logo"
+            src="/logo.png"
+            alt="SSLPay Logo"
             className="home-logo"
           />
         </header>

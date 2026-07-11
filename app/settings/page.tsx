@@ -80,7 +80,6 @@ export default function SettingsPage() {
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
       if (!data) return;
-      console.log("[GHL Settings] postMessage:", JSON.stringify(data).substring(0, 200));
       if (data.message === "REQUEST_USER_DATA_RESPONSE" || typeof data === "string") {
         const token =
           typeof data === "string"
@@ -370,31 +369,31 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Tokenization Warning */}
-          {form.providerType !== "OneTime" && (
-            <div className="bg-yellow-500/6 border border-yellow-500/18 text-yellow-300 px-5 py-4 rounded-2xl text-sm leading-relaxed mt-6 flex gap-3 items-start">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className="w-5 h-5 shrink-0 text-yellow-500"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
-                />
+          {/* Recurring mode — explain GHL Manual Invoice approach */}
+          {form.providerType === "Recurring" && (
+            <div className="bg-sky-500/6 border border-sky-500/18 text-sky-300 px-5 py-4 rounded-2xl text-sm leading-relaxed mt-6 flex gap-3 items-start">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-5 h-5 shrink-0 text-sky-400 mt-0.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
               </svg>
               <div>
-                <strong>Tokenization Required:</strong> SSLCommerz does not support
-                off-session subscription charges by default. You must contact SSLCommerz
-                support to obtain explicit approval for card tokenization before enabling
-                recurring/SaaS billing.
+                <strong className="text-sky-200">Recurring via GHL Manual Invoice:</strong>
+                <span className="ml-1">For each billing cycle, GHL sends an invoice email to the customer with a payment link. The customer clicks the link and pays through SSLCommerz — no card tokenization or off-session charges required.</span>
               </div>
             </div>
           )}
+
+          {/* SaaS Mode — tokenization still required */}
+          {form.providerType === "SaaSMode" && (
+            <div className="bg-yellow-500/6 border border-yellow-500/18 text-yellow-300 px-5 py-4 rounded-2xl text-sm leading-relaxed mt-6 flex gap-3 items-start">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-5 h-5 shrink-0 text-yellow-500 mt-0.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <div>
+                <strong>Tokenization Required:</strong> SaaS Mode requires off-session card charges. You must contact SSLCommerz Bangladesh support to obtain explicit approval for card tokenization before enabling this mode.
+              </div>
+            </div>
+          )}
+
 
           <button
             type="submit"

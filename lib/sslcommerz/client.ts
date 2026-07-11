@@ -1,4 +1,5 @@
 import { decrypt } from "../crypto/aes";
+import crypto from "crypto";
 
 const SSLCZ_SANDBOX_BASE_URL = process.env.SSLCZ_SANDBOX_BASE_URL || "https://sandbox.sslcommerz.com";
 const SSLCZ_LIVE_BASE_URL = process.env.SSLCZ_LIVE_BASE_URL || "https://securepay.sslcommerz.com";
@@ -92,4 +93,62 @@ export async function validateTransaction(
   }
 
   return await response.json();
+}
+
+// ---------------------------------------------------------------------------
+// Refund
+// ---------------------------------------------------------------------------
+
+export interface RefundParams {
+  storeId: string;
+  storePasswordEnc: string;
+  environment: "sandbox" | "live";
+  bankTranId: string;   // SSLCommerz bank_tran_id from the original transaction
+  refundAmount: number; // full or partial refund amount
+  refundRemarks?: string;
+}
+
+export interface RefundResult {
+  APIConnect: string;       // "DONE" on success
+  bank_tran_id: string;
+  refund_ref_id?: string;   // returned by SSLCommerz for status tracking
+  errorReason?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Initiates a refund with SSLCommerz.
+ * Uses GET with query params as per SSLCommerz Refund API docs.
+ * Generates a unique refund_trans_id to prevent duplicate submissions.
+ */
+export async function initiateRefund(params: RefundParams): Promise<RefundResult> {
+  const baseUrl =
+    params.environment === "live" ? SSLCZ_LIVE_BASE_URL : SSLCZ_SANDBOX_BASE_URL;
+
+  const storePassword = decrypt(params.storePasswordEnc);
+
+  // Unique refund tracking ID — prevents duplicate submissions
+  const refundTransId = `ref_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+
+  const queryParams = new URLSearchParams({
+    store_id: params.storeId,
+    store_passwd: storePassword,
+    bank_tran_id: params.bankTranId,
+    refund_amount: params.refundAmount.toFixed(2),
+    refund_remarks: params.refundRemarks ?? "GHL-initiated refund",
+    refund_trans_id: refundTransId,
+    format: "json",
+  });
+
+  const response = await fetch(
+    `${baseUrl}/validator/api/merchantTransIDvalidationAPI.php?${queryParams.toString()}`,
+    { method: "GET" },
+  );
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`SSLCommerz Refund API error: ${response.status} - ${errText}`);
+  }
+
+  return (await response.json()) as RefundResult;
 }

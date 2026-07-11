@@ -39,14 +39,16 @@ model Transaction {
   ghlTransactionId String?
   amount           Decimal  @db.Decimal(10, 2)
   currency         String   @default("BDT")
-  status           String   @default("PENDING") // PENDING | VALID | FAILED | CANCELLED
+  status           String   @default("PENDING") // PENDING | VALID | FAILED | CANCELLED | REFUNDED
   cardType         String?
   bankTranId       String?
   rawGatewayPayload Json?
+  subscriptionId   Int?              // set when this charge belongs to a recurring subscription
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  provider LocationProvider @relation(fields: [locationId], references: [locationId])
+  provider     LocationProvider @relation(fields: [locationId], references: [locationId])
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id])
 
   @@index([locationId])
 }
@@ -57,12 +59,15 @@ model Subscription {
   ghlSubscriptionId String   @unique
   pattern           String   // "ghl_manual" | "tokenized_off_session" | "saas_mode"
   status            String   @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  amount            Decimal? @db.Decimal(10, 2)  // per-cycle charge amount
+  currency          String   @default("BDT")
   nextChargeAt      DateTime?
   metadata          Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  provider LocationProvider @relation(fields: [locationId], references: [locationId])
+  provider     LocationProvider @relation(fields: [locationId], references: [locationId])
+  transactions Transaction[]
 
   @@index([locationId])
 }

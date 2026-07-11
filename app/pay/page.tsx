@@ -13,6 +13,7 @@ interface PaymentInitiateProps {
   currency: string;
   orderId?: string;
   transactionId?: string;
+  subscriptionId?: string; // GHL subscription ID for recurring cycle payments
   customer?: {
     name?: string;
     email?: string;
@@ -107,6 +108,10 @@ function extractPaymentInitiateProps(
               : typeof candidate.ghlTransactionId === "string"
                 ? candidate.ghlTransactionId
                 : undefined,
+          subscriptionId:
+            typeof candidate.subscriptionId === "string"
+              ? candidate.subscriptionId
+              : undefined,
           customer: {
             name:
               typeof customer?.name === "string" ? customer.name : undefined,
@@ -250,6 +255,7 @@ function CheckoutPageComponent() {
       amount: p.get("amount") || "100",
       currency: p.get("currency") || "BDT",
       publishableKey: p.get("publishableKey") || "",
+      subscriptionId: p.get("subscriptionId") || "",
       customerName: "Test Customer",
       customerEmail: "test@example.com",
       customerPhone: "01700000000",
@@ -269,7 +275,6 @@ function CheckoutPageComponent() {
   const [gatewayUrl, setGatewayUrl] = useState<string | null>(null);
   const [paymentProps, setPaymentProps] = useState<PaymentInitiateProps | null>(null);
 
-  // Declare startPolling before useEffect so it can be referenced inside
   const startPolling = useCallback(
     (orderId: string | null, transactionId: string | null) => {
       const query = new URLSearchParams();
@@ -350,7 +355,6 @@ function CheckoutPageComponent() {
     [],
   );
 
-  // Declare createPaymentSession before useEffect so it can be referenced inside
   const createPaymentSession = useCallback(
     async (props: PaymentInitiateProps) => {
       try {
@@ -361,7 +365,6 @@ function CheckoutPageComponent() {
         // detects `window.opener` (the iframe), polls status, posts the completion event
         // to the iframe, and closes itself.
         const ghlCheckoutUrl = window.location.origin + "/pay";
-        console.log("[SSLPay] Using ghlCheckoutUrl (popup return):", ghlCheckoutUrl);
 
         const response = await fetch("/api/payments/session", {
           method: "POST",
@@ -374,6 +377,7 @@ function CheckoutPageComponent() {
             customer: props.customer,
             publishableKey: props.publishableKey,
             ghlCheckoutUrl,
+            ...(props.subscriptionId && { subscriptionId: props.subscriptionId }),
           }),
         });
 
@@ -438,15 +442,10 @@ function CheckoutPageComponent() {
     const transactionId =
       urlParams.get("transactionId") || urlParams.get("ghlTransactionId");
 
-    // Log referrer so we can confirm it's captured during iframe embed
-    console.log("[SSLPay] document.referrer:", document.referrer);
-    console.log("[SSLPay] ghlPageUrlRef.current:", ghlPageUrlRef.current);
-
     // --- POPUP RETURN CASE ---
     // When SSLCommerz completes, it redirects back to our /pay?orderId=...&transactionId=...
     // This page loads in the popup (not the iframe). We detect this via window.opener.
     if ((orderId || transactionId) && window.opener) {
-      console.log("[SSLPay] Popup return detected. Polling then notifying iframe...");
       const q = new URLSearchParams();
       if (orderId) q.set("orderId", orderId);
       if (transactionId) q.set("transactionId", transactionId);
@@ -457,20 +456,19 @@ function CheckoutPageComponent() {
           if (!res.ok) return;
           const data = await res.json();
           if (data.status === "VALID" || data.status === "FAILED" || data.status === "CANCELLED") {
-            console.log("[SSLPay] Popup: payment status resolved:", data.status);
             // Notify the parent iframe (window.opener) so it can fire success to GHL
             try {
               window.opener.postMessage(
                 JSON.stringify({ type: "sslpay_payment_complete", status: data.status, valId: data.valId, tranId: data.tranId }),
                 "*",
               );
-            } catch (e) {
-              console.warn("[SSLPay] Could not message opener:", e);
+            } catch {
+              // ignore
             }
             setTimeout(() => window.close(), 1500);
           }
         } catch (err) {
-          console.error("[SSLPay] Popup poll error:", err);
+          console.error("Popup poll error:", err);
         }
       };
 
@@ -492,9 +490,7 @@ function CheckoutPageComponent() {
       const data = event.data;
       if (!data) return;
 
-      // Log all incoming messages for debugging
       const logEntry = `[${new Date().toISOString()}] origin=${event.origin} type=${JSON.stringify(data?.type)} data=${JSON.stringify(data).slice(0, 300)}`;
-      console.log("[SSLPay] postMessage received:", logEntry);
       setDebugLog((prev) => [logEntry, ...prev].slice(0, 20));
 
       // Capture the GHL funnel page URL from CHAIN_ACTIVATION so we can use it
@@ -503,7 +499,6 @@ function CheckoutPageComponent() {
       
       // Handle completion message from the payment popup window
       if (msgData?.type === "sslpay_payment_complete") {
-        console.log("[SSLPay] Received sslpay_payment_complete from popup:", msgData);
         const status = typeof msgData.status === "string" ? msgData.status : "";
         const valId = typeof msgData.valId === "string" ? msgData.valId : "";
         const tranId = typeof msgData.tranId === "string" ? msgData.tranId : "";
@@ -543,17 +538,14 @@ function CheckoutPageComponent() {
 
         if (candidateUrl) {
           ghlPageUrlRef.current = candidateUrl;
-          console.log("[SSLPay] Captured funnel URL from CHAIN_ACTIVATION src:", candidateUrl);
         } else if (event.origin && event.origin !== ownOrigin) {
           // Fallback: use the event origin (we get the domain but not the full path)
           ghlPageUrlRef.current = event.origin + "/";
-          console.log("[SSLPay] Captured funnel origin from CHAIN_ACTIVATION event.origin:", event.origin);
         }
       }
 
       if (postBridgeResponse(event, data)) {
         const responseLog = `[${new Date().toISOString()}] Responded to frame bridge request ${JSON.stringify(data?.type)}`;
-        console.log("[SSLPay]", responseLog);
         setDebugLog((prev) => [responseLog, ...prev].slice(0, 20));
       }
 
@@ -582,7 +574,6 @@ function CheckoutPageComponent() {
             if (statusRes.ok) {
               const statusData = await statusRes.json();
               if (statusData.status === "VALID") {
-                console.log("[SSLPay] Payment already VALID — firing success immediately, skipping new session.");
                 setCompleted(true);
                 setStatusText("Payment verified successfully! ✅");
                 const successMsg = {
@@ -597,7 +588,7 @@ function CheckoutPageComponent() {
               }
             }
           } catch (statusErr) {
-            console.warn("[SSLPay] Could not pre-check payment status:", statusErr);
+            console.warn("Could not pre-check payment status:", statusErr);
           }
         }
         // --- END ALREADY-PAID GUARD ---
@@ -620,7 +611,6 @@ function CheckoutPageComponent() {
 
         const payload = { type: "custom_provider_ready", loaded: true };
 
-        // Post message to immediate parent
         postGhlMessage(window.parent, payload);
 
         // Post message to top-level window (in case of nested frames inside GHL pages)
@@ -629,7 +619,6 @@ function CheckoutPageComponent() {
         }
 
         const logMsg = `[${new Date().toISOString()}] Dispatched custom_provider_ready to GHL`;
-        console.log("[SSLPay]", logMsg);
         if (IS_DEBUG) {
           setTimeout(() => {
             setDebugLog((prev) => [logMsg, ...prev].slice(0, 20));

@@ -1,5 +1,5 @@
-import { decrypt } from "@/lib/crypto/aes";
 import { prisma } from "@/lib/db/prisma";
+import { initiateRefund } from "@/lib/sslcommerz/client";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -65,8 +65,10 @@ export async function POST(request: NextRequest) {
         OR: [
           transactionId ? { ghlTransactionId: transactionId } : undefined,
           chargeId ? { valId: chargeId } : undefined,
+          chargeId ? { tranId: chargeId } : undefined, // fallback: chargeId may be our internal tranId
         ].filter((x): x is NonNullable<typeof x> => x !== undefined),
       },
+      include: { subscription: true },
     });
 
     if (!transaction) {
@@ -76,8 +78,38 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (transaction.status === "VALID") {
-      return NextResponse.json({ success: true, chargeId: transaction.valId });
+    if (transaction.status === "VALID" || transaction.status === "REFUNDED") {
+      // Build subscription snapshot if this charge belongs to a subscription
+      const sub = transaction.subscription;
+      const subscriptionSnapshot = sub
+        ? {
+            id: sub.ghlSubscriptionId,
+            status: sub.status.toLowerCase(),
+            createdAt: Math.floor(sub.createdAt.getTime() / 1000),
+            nextCharge: sub.nextChargeAt
+              ? Math.floor(sub.nextChargeAt.getTime() / 1000)
+              : null,
+          }
+        : undefined;
+
+      return NextResponse.json({
+        success: true,
+        chargeId: transaction.valId,
+        // Payment details — GHL uses these to populate the "Payment Details"
+        // section on the transaction page and to enable the Refund action.
+        amount: parseFloat(transaction.amount.toString()),
+        currency: transaction.currency,
+        paymentMethodType: transaction.cardType ?? "card",
+        paymentMethodDetails: {
+          cardType: transaction.cardType ?? "SSLCommerz",
+          bankTranId: transaction.bankTranId ?? undefined,
+        },
+        ...(transaction.status === "REFUNDED" && { refunded: true }),
+        ...(sub && {
+          subscriptionStatus: sub.status.toLowerCase(),
+          subscriptionSnapshot,
+        }),
+      });
     }
 
     return NextResponse.json({
@@ -88,13 +120,77 @@ export async function POST(request: NextRequest) {
 
   // --- Handle: charge_payment ---
   if (type === "charge_payment") {
-    // SSLCommerz does not natively support off-session tokenized charges
-    // Unless the merchant has been explicitly approved for tokenization by SSLCommerz.
-    // We reject with a clear message for GHL to fall back to manual invoicing.
+    // SSLCommerz does not support off-session tokenized charges natively.
+    // Strategy: create a pending transaction for this cycle, return a hosted
+    // payment link. GHL surfaces this link in the invoice email to the customer.
+    const { subscriptionId: ghlSubscriptionId } = parsed.data;
+
+    if (!ghlSubscriptionId) {
+      return NextResponse.json({
+        success: false,
+        message: "Missing subscriptionId for charge_payment",
+      });
+    }
+
+    const subscription = await prisma.subscription.findUnique({
+      where: { ghlSubscriptionId },
+    });
+
+    if (!subscription || subscription.status !== "ACTIVE") {
+      return NextResponse.json({
+        success: false,
+        message: "Subscription not found or not active",
+      });
+    }
+
+    const cycleAmount =
+      refundAmount ?? // GHL may pass the cycle amount as refundAmount
+      parseFloat((subscription.amount ?? "0").toString());
+
+    if (!cycleAmount || cycleAmount <= 0) {
+      return NextResponse.json({
+        success: false,
+        message: "Cannot determine cycle amount for this subscription",
+      });
+    }
+
+    // Create a PENDING transaction for this billing cycle
+    const cycleTranId = `cyc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const cycleTx = await prisma.transaction.create({
+      data: {
+        locationId: provider.locationId,
+        tranId: cycleTranId,
+        amount: cycleAmount,
+        currency: subscription.currency,
+        status: "PENDING",
+        subscriptionId: subscription.id,
+        ghlTransactionId: transactionId ?? null,
+      },
+    });
+
+    // Build a payment link the customer can use to complete this cycle
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const paymentLink =
+      `${APP_URL}/pay` +
+      `?amount=${cycleAmount}` +
+      `&currency=${subscription.currency}` +
+      `&transactionId=${cycleTx.tranId}` +
+      `&subscriptionId=${ghlSubscriptionId}`;
+
+    // Log for audit trail
+    await prisma.webhookLog.create({
+      data: {
+        source: "ghl_charge_payment",
+        locationId: provider.locationId,
+        tranId: cycleTranId,
+        payload: bodyRaw as Prisma.InputJsonValue,
+        error: "Pending customer action — payment link generated",
+      },
+    });
+
     return NextResponse.json({
-      success: false,
-      message:
-        "Off-session charge_payment is not supported. SSLCommerz requires explicit tokenization approval from SSLCommerz Bangladesh. Please configure GHL to use manual invoice-per-cycle billing for this subscription.",
+      success: false, // instructs GHL to send the invoice link to the customer
+      paymentLink,
     });
   }
 
@@ -111,26 +207,30 @@ export async function POST(request: NextRequest) {
       where: { valId: chargeId },
     });
 
-    if (!transaction || transaction.status !== "VALID") {
+    if (!transaction) {
       return NextResponse.json({
         success: false,
-        message: "Transaction not found or not in VALID state for refund",
+        message: "Transaction not found",
+      });
+    }
+
+    // Idempotency: already refunded
+    if (transaction.status === "REFUNDED") {
+      return NextResponse.json({
+        success: true,
+        message: "Transaction has already been refunded",
+      });
+    }
+
+    if (transaction.status !== "VALID") {
+      return NextResponse.json({
+        success: false,
+        message: `Cannot refund: transaction status is ${transaction.status}`,
       });
     }
 
     // Initiate SSLCommerz refund
     try {
-      const SSLCZ_BASE_URL =
-        environment === "live"
-          ? process.env.SSLCZ_LIVE_BASE_URL ||
-            "https://securepay.sslcommerz.com"
-          : process.env.SSLCZ_SANDBOX_BASE_URL ||
-            "https://sandbox.sslcommerz.com";
-
-      const storePassword = decrypt(provider.sslczStorePasswordEnc);
-      const amountToRefund =
-        refundAmount ?? parseFloat(transaction.amount.toString());
-
       const rawPayload = (transaction.rawGatewayPayload ?? {}) as Record<
         string,
         Record<string, string>
@@ -141,39 +241,44 @@ export async function POST(request: NextRequest) {
       if (!bankTranId) {
         return NextResponse.json({
           success: false,
-          message: "Missing bank_tran_id for refund request",
+          message: "Missing bank_tran_id — cannot initiate refund without it",
         });
       }
 
-      const refundParams = new URLSearchParams({
-        store_id: provider.sslczStoreId,
-        store_passwd: storePassword,
-        bank_tran_id: bankTranId,
-        refund_amount: amountToRefund.toFixed(2),
-        refund_remarks: "GHL-initiated refund",
-        format: "json",
+      const amountToRefund =
+        refundAmount ?? parseFloat(transaction.amount.toString());
+
+      const refundResult = await initiateRefund({
+        storeId: provider.sslczStoreId,
+        storePasswordEnc: provider.sslczStorePasswordEnc,
+        environment,
+        bankTranId,
+        refundAmount: amountToRefund,
       });
 
-      const refundResponse = await fetch(
-        `${SSLCZ_BASE_URL}/validator/api/merchantTransValAPI.php`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: refundParams.toString(),
+      const isSuccess =
+        refundResult.APIConnect === "DONE" || refundResult.status === "success";
+
+      // Log the refund API response
+      await prisma.webhookLog.create({
+        data: {
+          source: "sslcz_refund",
+          locationId: provider.locationId,
+          tranId: transaction.tranId,
+          payload: refundResult as unknown as Prisma.InputJsonValue,
+          processed: isSuccess,
+          error: isSuccess ? null : (refundResult.errorReason ?? "Refund failed"),
         },
-      );
+      });
 
-      const refundData = await refundResponse.json();
-
-      if (refundData.APIConnect === "DONE" || refundData.status === "success") {
-        // Update transaction status in database
+      if (isSuccess) {
         await prisma.transaction.update({
           where: { id: transaction.id },
           data: {
             status: "REFUNDED",
             rawGatewayPayload: {
-              ...(rawPayload || {}),
-              refundResponse: refundData,
+              ...(rawPayload ?? {}),
+              refundResponse: refundResult as unknown as Prisma.InputJsonValue,
             },
           },
         });
@@ -181,11 +286,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           success: true,
           message: "Refund initiated successfully",
+          refundRefId: refundResult.refund_ref_id,
         });
       } else {
         return NextResponse.json({
           success: false,
-          message: refundData.errorReason || "Refund request failed",
+          message: refundResult.errorReason ?? "Refund request failed",
         });
       }
     } catch (err: unknown) {

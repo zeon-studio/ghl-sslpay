@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-import { connectCustomProvider, createProviderConfig } from "@/lib/ghl/client";
+import { connectCustomProvider, createProviderConfig, updateProviderCapabilities } from "@/lib/ghl/client";
 import { NextRequest, NextResponse } from "next/server";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -36,10 +36,11 @@ export async function POST(request: NextRequest) {
           paymentsUrl: `${APP_URL}/pay`,
           queryUrl: `${APP_URL}/api/payments/query`,
         };
-        // Step A: create/update base config
         await createProviderConfig(loc.locationId, {
           ...basePayload,
           supportsSubscriptionSchedule: loc.providerType !== "OneTime",
+          supportsRefund: true,
+          supportsSubscription: loc.providerType !== "OneTime",
         });
         // Step B: connect API keys
         await connectCustomProvider(loc.locationId, {
@@ -51,6 +52,11 @@ export async function POST(request: NextRequest) {
             apiKey: loc.testApiKey,
             publishableKey: loc.testPublishableKey,
           },
+        });
+        // Step C: update provider capabilities
+        await updateProviderCapabilities(loc.locationId, {
+          supportsRefunds: true,
+          supportsSubscriptionSchedules: loc.providerType !== "OneTime",
         });
         results.push({
           locationId: loc.locationId,

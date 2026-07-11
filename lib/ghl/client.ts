@@ -10,6 +10,8 @@ export interface ProviderConfigPayload {
   paymentsUrl: string;
   queryUrl: string;
   supportsSubscriptionSchedule: boolean;
+  supportsRefund?: boolean;
+  supportsSubscription?: boolean;
 }
 
 export interface ConnectProviderPayload {
@@ -46,17 +48,17 @@ export async function createProviderConfig(
     },
   );
 
-  // 409 = already exists — that's fine, treat as success
-  if (!response.ok && response.status !== 409) {
+  // 409 = already exists, 404 = endpoint unavailable — both are non-fatal
+  if (!response.ok && response.status !== 409 && response.status !== 404) {
     const errText = await response.text();
     throw new Error(
       `Failed to create GHL provider base config: ${response.status} - ${errText}`,
     );
   }
 
-  return response.status === 409
-    ? { alreadyExists: true }
-    : await response.json();
+  if (response.status === 409) return { alreadyExists: true };
+  if (response.status === 404) return { notSupported: true };
+  return await response.json();
 }
 
 /**
@@ -91,3 +93,39 @@ export async function connectCustomProvider(
 
   return await response.json();
 }
+
+/**
+ * Step C: Configures capabilities (e.g. refunds, subscriptions) for the custom payment provider.
+ */
+export async function updateProviderCapabilities(
+  locationId: string,
+  capabilities: {
+    supportsRefunds: boolean;
+    supportsSubscriptionSchedules: boolean;
+  },
+) {
+  const token = await getAccessToken(locationId);
+
+  const response = await fetch(
+    `${GHL_API_BASE_URL}/payments/custom-provider/capabilities?locationId=${locationId}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Version: "v3",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(capabilities),
+    },
+  );
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(
+      `Failed to update GHL custom payment provider capabilities: ${response.status} - ${errText}`,
+    );
+  }
+
+  return await response.json();
+}
+

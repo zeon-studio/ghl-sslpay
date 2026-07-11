@@ -1,6 +1,6 @@
 import { encrypt } from "@/lib/crypto/aes";
 import { prisma } from "@/lib/db/prisma";
-import { connectCustomProvider, createProviderConfig } from "@/lib/ghl/client";
+import { connectCustomProvider, createProviderConfig, updateProviderCapabilities } from "@/lib/ghl/client";
 import { decryptSSOToken } from "@/lib/ghl/sso";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -145,9 +145,16 @@ export async function POST(request: NextRequest) {
         paymentsUrl: `${APP_URL}/pay`,
         queryUrl: `${APP_URL}/api/payments/query`,
         supportsSubscriptionSchedule: providerType !== "OneTime",
+        supportsRefund: true,
+        supportsSubscription: providerType !== "OneTime",
       });
       // Step B: register API keys for this location
       ghlResponse = await connectCustomProvider(locationId, connectPayload);
+      // Step C: update provider capabilities in GHL
+      await updateProviderCapabilities(locationId, {
+        supportsRefunds: true,
+        supportsSubscriptionSchedules: providerType !== "OneTime",
+      });
     }
 
     return NextResponse.json({

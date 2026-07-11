@@ -5,12 +5,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 const QuerySchema = z.object({
-  type: z.enum(["verify", "charge_payment", "refund"]),
+  type: z.enum(["verify", "charge_payment", "refund", "create_subscription", "cancel_subscription"]),
   transactionId: z.string().optional(),
   apiKey: z.string(),
   chargeId: z.string().optional(), // SSLCommerz val_id
   subscriptionId: z.string().optional(),
   refundAmount: z.number().optional(),
+  // Subscription-specific fields GHL may send
+  amount: z.number().optional(),
+  currency: z.string().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -60,6 +63,8 @@ export async function POST(request: NextRequest) {
 
   // --- Handle: verify ---
   if (type === "verify") {
+    const { subscriptionId: ghlSubscriptionId } = parsed.data;
+
     const transaction = await prisma.transaction.findFirst({
       where: {
         OR: [
@@ -79,8 +84,31 @@ export async function POST(request: NextRequest) {
     }
 
     if (transaction.status === "VALID" || transaction.status === "REFUNDED") {
+      // If GHL passed a subscriptionId and the transaction isn't linked yet,
+      // auto-upsert the Subscription and link it. GHL uses verify as the
+      // primary activation step for subscriptions.
+      let sub = transaction.subscription;
+      if (ghlSubscriptionId && !sub) {
+        sub = await prisma.subscription.upsert({
+          where: { ghlSubscriptionId },
+          update: { status: "ACTIVE" },
+          create: {
+            locationId: provider.locationId,
+            ghlSubscriptionId,
+            pattern: "ghl_manual",
+            status: "ACTIVE",
+            amount: parseFloat(transaction.amount.toString()),
+            currency: transaction.currency,
+          },
+        });
+        // Link the transaction to this subscription
+        await prisma.transaction.update({
+          where: { id: transaction.id },
+          data: { subscriptionId: sub.id },
+        });
+      }
+
       // Build subscription snapshot if this charge belongs to a subscription
-      const sub = transaction.subscription;
       const subscriptionSnapshot = sub
         ? {
             id: sub.ghlSubscriptionId,
@@ -116,6 +144,96 @@ export async function POST(request: NextRequest) {
       success: false,
       message: `Transaction status: ${transaction.status}`,
     });
+  }
+
+  // --- Handle: create_subscription ---
+  // GHL calls this when a customer subscribes. We create a Subscription record
+  // and return the subscriptionId so GHL marks it Active.
+  if (type === "create_subscription") {
+    const { subscriptionId: ghlSubscriptionId, amount, currency } = parsed.data;
+
+    if (!ghlSubscriptionId) {
+      return NextResponse.json({
+        success: false,
+        message: "Missing subscriptionId for create_subscription",
+      });
+    }
+
+    try {
+      const subscription = await prisma.subscription.upsert({
+        where: { ghlSubscriptionId },
+        update: {
+          status: "ACTIVE",
+          ...(amount !== undefined && { amount }),
+          ...(currency && { currency: currency.toUpperCase() }),
+        },
+        create: {
+          locationId: provider.locationId,
+          ghlSubscriptionId,
+          pattern: "ghl_manual",
+          status: "ACTIVE",
+          ...(amount !== undefined && { amount }),
+          currency: currency?.toUpperCase() ?? "BDT",
+        },
+      });
+
+      // Also link the initial transaction to this subscription (if present)
+      if (transactionId) {
+        await prisma.transaction.updateMany({
+          where: {
+            ghlTransactionId: transactionId,
+            locationId: provider.locationId,
+          },
+          data: { subscriptionId: subscription.id },
+        });
+      }
+
+      // Find the most recent VALID transaction for this subscription so we can
+      // return a chargeId. GHL uses this to mark the subscription as Active
+      // without needing a separate verify call.
+      const latestTx = await prisma.transaction.findFirst({
+        where: {
+          subscriptionId: subscription.id,
+          status: { in: ["VALID", "REFUNDED"] },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      return NextResponse.json({
+        success: true,
+        subscriptionId: ghlSubscriptionId,
+        status: "active",
+        ...(latestTx?.valId && { chargeId: latestTx.valId }),
+      });
+    } catch (err: unknown) {
+      console.error("create_subscription error:", err);
+      const message = err instanceof Error ? err.message : "Failed to create subscription";
+      return NextResponse.json({ success: false, message });
+    }
+  }
+
+  // --- Handle: cancel_subscription ---
+  if (type === "cancel_subscription") {
+    const { subscriptionId: ghlSubscriptionId } = parsed.data;
+
+    if (!ghlSubscriptionId) {
+      return NextResponse.json({
+        success: false,
+        message: "Missing subscriptionId for cancel_subscription",
+      });
+    }
+
+    try {
+      await prisma.subscription.update({
+        where: { ghlSubscriptionId },
+        data: { status: "CANCELLED" },
+      });
+
+      return NextResponse.json({ success: true, status: "cancelled" });
+    } catch (err: unknown) {
+      console.error("cancel_subscription error:", err);
+      return NextResponse.json({ success: false, message: "Subscription not found or already cancelled" });
+    }
   }
 
   // --- Handle: charge_payment ---

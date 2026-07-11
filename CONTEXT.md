@@ -18,6 +18,14 @@ This document summarizes the current architecture, implementation status, config
   - `supportsRefunds: true` capability registered via `PUT /payments/custom-provider/capabilities`
   - ⚠️ "Payment Details: Not Available" on the transaction *detail* page is a **GHL cosmetic limitation** for custom payment providers — it does not affect refund functionality
 
+- **Subscription (Recurring) via GHL Funnel** — confirmed working as of 2026-07-11.
+  - Customer purchases a recurring product → payment goes through SSLCommerz normally
+  - Subscription shows **Active** in GHL Payments → Subscriptions
+  - **Key GHL behavior**: GHL sends `type: "verify"` with `subscriptionId` as the primary subscription activation step (not `create_subscription` alone)
+  - Our `verify` handler auto-upserts the `Subscription` row and links the transaction when `subscriptionId` is present in the verify call
+  - `subscriptionSnapshot` returned in verify response → GHL reads `status: "active"` → marks subscription Active
+  - Both `create_subscription` and `cancel_subscription` types are also handled in the query route
+
 ---
 
 ## 🚀 Accomplishments (Chronological)
@@ -191,7 +199,7 @@ node scripts/connect-location.js <locationId> <storeId> <storePassword> sandbox
 ## 🗺️ What's Next (Potential Improvements)
 
 - [x] **Refund Flow** — `initiateRefund()` in SSLCommerz client, correct endpoint + idempotency + audit log. GHL refund button confirmed working from Transactions list page.
-- [x] **Subscription / Recurring Payments** — GHL Manual Invoice approach: `verify` returns `subscriptionSnapshot`, `charge_payment` returns `paymentLink`, schema migrated
+- [x] **Subscription / Recurring Payments** — Confirmed working end-to-end 2026-07-11. Subscription shows **Active** in GHL after checkout.
 - [x] **Admin Sync Endpoint** (`/api/admin/sync-provider`) — re-registers provider + capabilities with GHL using current `.env` URLs
 - [ ] **Multi-currency Support** — allow per-location currency configuration beyond BDT
 - [ ] **Webhook Retry Logic** — auto-retry failed IPN processing

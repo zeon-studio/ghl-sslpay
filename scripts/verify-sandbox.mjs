@@ -93,7 +93,10 @@ await test("POST /api/payments/query — charge_payment returns rejection messag
   });
   const json = await res.json().catch(() => ({}));
   return {
-    ok: res.status === 200 && json?.success === false && json?.message?.includes("tokenization"),
+    ok:
+      res.status === 200 &&
+      json?.success === false &&
+      json?.message?.includes("Missing subscriptionId"),
     detail: `success=${json?.success} msg=${json?.message?.substring(0, 60)}`,
   };
 });

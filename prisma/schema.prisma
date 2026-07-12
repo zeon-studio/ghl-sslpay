@@ -30,6 +30,18 @@ model LocationProvider {
   subscriptions Subscription[]
 }
 
+model AgencyInstallation {
+  id                Int      @id @default(autoincrement())
+  companyId         String   @unique
+  ghlAccessToken    String
+  ghlRefreshToken   String
+  ghlTokenExpiresAt DateTime
+  userId            String?
+  scope             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
 model Transaction {
   id               Int      @id @default(autoincrement())
   locationId       String

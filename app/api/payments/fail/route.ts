@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     const url = new URL(checkoutUrl);
     url.searchParams.set("orderId", transaction.ghlOrderId || "");
-    url.searchParams.set("transactionId", transaction.ghlTransactionId || "");
+    url.searchParams.set("transactionId", transaction.ghlTransactionId || transaction.tranId);
     url.searchParams.set("status", "FAILED");
 
     return NextResponse.redirect(url.toString(), 303);

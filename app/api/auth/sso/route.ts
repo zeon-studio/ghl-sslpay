@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decryptSSOToken } from "@/lib/ghl/sso";
 import { prisma } from "@/lib/db/prisma";
+import {
+  searchAgencyLocations,
+  type GHLLocationSummary,
+} from "@/lib/ghl/locations";
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,10 +31,29 @@ export async function POST(request: NextRequest) {
     const locationId = context.activeLocation?.id;
 
     if (!locationId) {
-      return NextResponse.json(
-        { error: "Unauthorized: Missing active location context" },
-        { status: 401 }
-      );
+      const companyId =
+        typeof context.companyId === "string" ? context.companyId : null;
+      let agencyLocations: GHLLocationSummary[] = [];
+      let agencyLocationError: string | null = null;
+
+      if (companyId) {
+        try {
+          agencyLocations = await searchAgencyLocations(companyId);
+        } catch (err: unknown) {
+          agencyLocationError =
+            err instanceof Error ? err.message : "Failed to load agency locations";
+        }
+      }
+
+      return NextResponse.json({
+        success: false,
+        requiresLocation: true,
+        context,
+        agencyLocations,
+        agencyLocationError,
+        error:
+          "Open SSLPay from a sub-account/location. Custom payment provider settings are configured per location, not directly at agency level.",
+      });
     }
 
     // Lookup existing settings

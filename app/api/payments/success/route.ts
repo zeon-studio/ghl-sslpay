@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
     // Append orderId and transactionId for the iframe to retrieve and poll
     const url = new URL(checkoutUrl);
     url.searchParams.set("orderId", transaction.ghlOrderId || "");
-    url.searchParams.set("transactionId", transaction.ghlTransactionId || "");
+    url.searchParams.set("transactionId", transaction.ghlTransactionId || transaction.tranId);
 
     return NextResponse.redirect(url.toString(), 303);
   } catch (err: unknown) {

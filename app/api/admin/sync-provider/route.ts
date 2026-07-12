@@ -85,19 +85,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
-
-/** GET /api/admin/sync-provider?source=ghl_query&limit=10 — returns recent webhook logs */
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const source = searchParams.get("source") ?? "ghl_query";
-  const limit = parseInt(searchParams.get("limit") ?? "15", 10);
-
-  const logs = await prisma.webhookLog.findMany({
-    where: { source },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: { id: true, createdAt: true, tranId: true, payload: true, error: true },
-  });
-
-  return NextResponse.json({ logs });
-}

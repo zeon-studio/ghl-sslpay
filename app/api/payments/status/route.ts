@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
       OR: [
         orderId ? { ghlOrderId: orderId } : undefined,
         transactionId ? { ghlTransactionId: transactionId } : undefined,
+        transactionId ? { tranId: transactionId } : undefined,
       ].filter((x): x is NonNullable<typeof x> => x !== undefined),
     };
 

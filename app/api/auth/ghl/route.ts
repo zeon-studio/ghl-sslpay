@@ -17,8 +17,15 @@ export async function GET() {
     }
 
     const scopes = [
+      "payments/orders.readonly",
+      "payments/orders.write",
+      "payments/subscriptions.readonly",
+      "payments/transactions.readonly",
       "payments/custom-provider.readonly",
       "payments/custom-provider.write",
+      "products.readonly",
+      "products/prices.readonly",
+      "locations.readonly",
     ].join(" ");
 
     const state = crypto.randomUUID();

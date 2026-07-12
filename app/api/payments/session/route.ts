@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
+import { verifyPaymentLinkToken } from "@/lib/payments/payment-link-token";
 import { initiatePaymentSession } from "@/lib/sslcommerz/client";
+import { Prisma } from "@prisma/client";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -12,41 +14,59 @@ export async function POST(request: NextRequest) {
       ghlTransactionId,
       customer,
       publishableKey,
+      paymentToken,
       ghlCheckoutUrl,
       subscriptionId: ghlSubscriptionId, // optional — set for recurring cycle payments
     } = await request.json();
 
-    if (!publishableKey) {
+    if (!publishableKey && !paymentToken) {
       return NextResponse.json(
-        { error: "Missing publishableKey" },
+        { error: "Missing publishableKey or paymentToken" },
         { status: 400 },
       );
     }
 
-    // Find location by publishable key
-    const provider = await prisma.locationProvider.findFirst({
-      where: {
-        OR: [
-          { livePublishableKey: publishableKey },
-          { testPublishableKey: publishableKey },
-        ],
-      },
-    });
+    let signedPayment:
+      | ReturnType<typeof verifyPaymentLinkToken>
+      | null = null;
+
+    if (paymentToken) {
+      signedPayment = verifyPaymentLinkToken(String(paymentToken));
+    }
+
+    // Find location by signed payment token or publishable key.
+    const provider = signedPayment
+      ? await prisma.locationProvider.findUnique({
+          where: { locationId: signedPayment.locationId },
+        })
+      : await prisma.locationProvider.findFirst({
+          where: {
+            OR: [
+              { livePublishableKey: publishableKey },
+              { testPublishableKey: publishableKey },
+            ],
+          },
+        });
 
     if (!provider) {
       return NextResponse.json(
-        { error: "Invalid publishableKey" },
+        { error: "Invalid publishableKey or paymentToken" },
         { status: 400 },
       );
     }
 
-    const keyMode =
-      provider.livePublishableKey === publishableKey ? "live" : "test";
+    const keyMode = signedPayment
+      ? "signed_link"
+      : provider.livePublishableKey === publishableKey
+        ? "live"
+        : "test";
     const environment = provider.sslczEnvironment as "sandbox" | "live";
+    const requestedAmount = signedPayment?.amount ?? parseFloat(amount);
     const normalizedCurrency =
-      typeof currency === "string" && currency.trim().length > 0
+      signedPayment?.currency ??
+      (typeof currency === "string" && currency.trim().length > 0
         ? currency.trim().toUpperCase()
-        : "BDT";
+        : "BDT");
 
     if (!provider.sslczStoreId || !provider.sslczStorePasswordEnc) {
       return NextResponse.json(
@@ -55,8 +75,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Generate unique transaction ID for SSLCommerz (max 30 chars)
-    const tranId = `ssl_${Date.now().toString().slice(-10)}_${crypto.randomBytes(4).toString("hex")}`;
+    // Generate a unique transaction ID for new checkouts. Signed renewal links
+    // reuse their pre-created cycle transaction for reconciliation.
+    const tranId =
+      signedPayment?.tranId ??
+      `ssl_${Date.now().toString().slice(-10)}_${crypto.randomBytes(4).toString("hex")}`;
+
+    const existingSignedTransaction = signedPayment
+      ? await prisma.transaction.findFirst({
+          where: {
+            tranId,
+            locationId: provider.locationId,
+            status: "PENDING",
+          },
+        })
+      : null;
+
+    if (signedPayment && !existingSignedTransaction) {
+      return NextResponse.json(
+        { error: "Payment link is invalid or has already been processed" },
+        { status: 400 },
+      );
+    }
 
     // Use the configured public app URL for SSLCommerz callbacks.
     // NEXT_PUBLIC_APP_URL is the canonical production URL (e.g. https://your-domain.com).
@@ -75,7 +115,7 @@ export async function POST(request: NextRequest) {
       storeId: provider.sslczStoreId,
       storePasswordEnc: provider.sslczStorePasswordEnc,
       environment,
-      amount: parseFloat(amount),
+      amount: requestedAmount,
       currency: normalizedCurrency,
       tranId,
       successUrl,
@@ -103,30 +143,50 @@ export async function POST(request: NextRequest) {
 
     // If this is a recurring cycle payment, resolve the Subscription record
     let subscriptionDbId: number | null = null;
-    if (ghlSubscriptionId) {
+    const resolvedGhlSubscriptionId =
+      signedPayment?.subscriptionId ?? ghlSubscriptionId;
+    if (resolvedGhlSubscriptionId) {
       const sub = await prisma.subscription.findUnique({
-        where: { ghlSubscriptionId: String(ghlSubscriptionId) },
+        where: { ghlSubscriptionId: String(resolvedGhlSubscriptionId) },
       });
-      if (sub) subscriptionDbId = sub.id;
+      if (sub && sub.locationId === provider.locationId) subscriptionDbId = sub.id;
     }
 
-    // Save pending transaction in database
-    await prisma.transaction.create({
-      data: {
-        locationId: provider.locationId,
-        tranId,
-        ghlOrderId,
-        ghlTransactionId,
-        amount: parseFloat(amount),
-        currency: normalizedCurrency,
-        status: "PENDING",
-        ...(subscriptionDbId !== null && { subscriptionId: subscriptionDbId }),
-        rawGatewayPayload: {
-          ghlCheckoutUrl,
-          sessionkey: sessionResponse.sessionkey,
+    const rawGatewayPayload = {
+      ghlCheckoutUrl,
+      sessionkey: sessionResponse.sessionkey,
+      keyMode,
+    };
+
+    const transactionData: Prisma.TransactionCreateInput = {
+      provider: { connect: { locationId: provider.locationId } },
+      tranId,
+      ghlOrderId,
+      ghlTransactionId,
+      amount: requestedAmount,
+      currency: normalizedCurrency,
+      status: "PENDING",
+      ...(subscriptionDbId !== null && {
+        subscription: { connect: { id: subscriptionDbId } },
+      }),
+      rawGatewayPayload,
+    };
+
+    if (existingSignedTransaction) {
+      await prisma.transaction.update({
+        where: { id: existingSignedTransaction.id },
+        data: {
+          ghlOrderId,
+          ghlTransactionId,
+          amount: requestedAmount,
+          currency: normalizedCurrency,
+          ...(subscriptionDbId !== null && { subscriptionId: subscriptionDbId }),
+          rawGatewayPayload,
         },
-      },
-    });
+      });
+    } else {
+      await prisma.transaction.create({ data: transactionData });
+    }
 
     return NextResponse.json({
       gatewayPageUrl: sessionResponse.GatewayPageURL,

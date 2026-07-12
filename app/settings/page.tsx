@@ -10,6 +10,13 @@ interface SettingsState {
   hasPassword?: boolean;
 }
 
+interface AgencyLocation {
+  id: string;
+  name?: string;
+  city?: string;
+  state?: string;
+}
+
 export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,6 +24,8 @@ export default function SettingsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [ssoToken, setSsoToken] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
+  const [agencyLocations, setAgencyLocations] = useState<AgencyLocation[]>([]);
+  const [agencyLocationError, setAgencyLocationError] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
   const authStarted = useRef(false); // prevent double-call in React Strict Mode
 
@@ -37,6 +46,18 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to authenticate");
+      if (data.requiresLocation) {
+        setAgencyLocations(
+          Array.isArray(data.agencyLocations) ? data.agencyLocations : [],
+        );
+        setAgencyLocationError(data.agencyLocationError || null);
+        setError(
+          data.error ||
+            "Open this settings page from a GoHighLevel sub-account/location.",
+        );
+        setLoading(false);
+        return;
+      }
       setLocationId(data.context?.activeLocation?.id ?? null);
       setAuthenticated(true);
       if (data.settings) {
@@ -178,9 +199,11 @@ export default function SettingsPage() {
 
   // Error state (not authenticated)
   if (error && !authenticated) {
+    const hasAgencyLocations = agencyLocations.length > 0;
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4 py-8 font-['Plus_Jakarta_Sans',sans-serif]">
-        <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-lg w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up flex flex-col items-center justify-center py-16 text-center">
+        <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-xl w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up flex flex-col items-center justify-center py-16 text-center">
           <div className="w-16 h-16 bg-red-500/10 border border-red-500/30 text-red-500 rounded-full flex items-center justify-center mb-6 mx-auto">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -197,8 +220,44 @@ export default function SettingsPage() {
               />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-white mb-4">Connection Error</h2>
+          <h2 className="text-xl font-semibold text-white mb-4">
+            {hasAgencyLocations ? "Open a Sub-Account" : "Connection Error"}
+          </h2>
           <p className="text-slate-400 text-sm">{error}</p>
+          {agencyLocationError && (
+            <p className="text-yellow-300 text-xs mt-4">{agencyLocationError}</p>
+          )}
+          {hasAgencyLocations && (
+            <div className="mt-8 w-full text-left">
+              <p className="text-xs uppercase tracking-wide text-slate-500 mb-3">
+                Locations found under this agency
+              </p>
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {agencyLocations.map((location) => (
+                  <div
+                    key={location.id}
+                    className="border border-white/8 bg-slate-900/55 rounded-xl px-4 py-3"
+                  >
+                    <div className="text-sm font-semibold text-slate-200">
+                      {location.name || "Unnamed location"}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1 break-all">
+                      {location.id}
+                    </div>
+                    {(location.city || location.state) && (
+                      <div className="text-xs text-slate-400 mt-1">
+                        {[location.city, location.state].filter(Boolean).join(", ")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500 mt-4">
+                Switch into one of these sub-accounts, then open Payments &gt;
+                Integrations &gt; SSLPay &gt; Manage to configure SSLCommerz.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     );

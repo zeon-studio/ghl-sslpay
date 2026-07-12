@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { createPaymentLinkToken } from "@/lib/payments/payment-link-token";
 import { initiateRefund } from "@/lib/sslcommerz/client";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
 
     const transaction = await prisma.transaction.findFirst({
       where: {
+        locationId: provider.locationId,
         OR: [
           transactionId ? { ghlTransactionId: transactionId } : undefined,
           chargeId ? { valId: chargeId } : undefined,
@@ -254,7 +256,11 @@ export async function POST(request: NextRequest) {
       where: { ghlSubscriptionId },
     });
 
-    if (!subscription || subscription.status !== "ACTIVE") {
+    if (
+      !subscription ||
+      subscription.status !== "ACTIVE" ||
+      subscription.locationId !== provider.locationId
+    ) {
       return NextResponse.json({
         success: false,
         message: "Subscription not found or not active",
@@ -286,14 +292,21 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const paymentToken = createPaymentLinkToken({
+      tranId: cycleTx.tranId,
+      locationId: provider.locationId,
+      subscriptionId: ghlSubscriptionId,
+      amount: cycleAmount,
+      currency: subscription.currency,
+    });
+
     // Build a payment link the customer can use to complete this cycle
     const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "";
     const paymentLink =
       `${APP_URL}/pay` +
       `?amount=${cycleAmount}` +
       `&currency=${subscription.currency}` +
-      `&transactionId=${cycleTx.tranId}` +
-      `&subscriptionId=${ghlSubscriptionId}`;
+      `&paymentToken=${encodeURIComponent(paymentToken)}`;
 
     // Log for audit trail
     await prisma.webhookLog.create({
@@ -322,7 +335,7 @@ export async function POST(request: NextRequest) {
     }
 
     const transaction = await prisma.transaction.findFirst({
-      where: { valId: chargeId },
+      where: { valId: chargeId, locationId: provider.locationId },
     });
 
     if (!transaction) {

@@ -38,7 +38,10 @@ export async function POST(request: NextRequest) {
 
     if (!locationId) {
       return NextResponse.json(
-        { error: "Unauthorized: Missing active location context" },
+        {
+          error:
+            "Open SSLPay from a sub-account/location. Custom payment provider settings are configured per location, not directly at agency level.",
+        },
         { status: 401 },
       );
     }

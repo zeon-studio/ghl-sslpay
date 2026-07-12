@@ -20,6 +20,7 @@ interface PaymentInitiateProps {
     phone?: string;
   };
   publishableKey?: string;
+  paymentToken?: string;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -215,6 +216,7 @@ function CheckoutPageComponent() {
       p.has("ghlOrderId") ||
       p.has("transactionId") ||
       p.has("ghlTransactionId");
+    const hasPaymentToken = p.has("paymentToken");
     const isDevQuery =
       p.has("debug") ||
       p.has("dev") ||
@@ -222,7 +224,7 @@ function CheckoutPageComponent() {
 
     if (IS_DEV || isDevQuery) return null;
     // If not returning from gateway and not inside an iframe, set error immediately
-    if (!isReturn && window.parent === window) {
+    if (!isReturn && !hasPaymentToken && window.parent === window) {
       return "This payment page must be loaded inside the GoHighLevel checkout iframe.";
     }
     return null;
@@ -376,6 +378,7 @@ function CheckoutPageComponent() {
             ghlTransactionId: props.transactionId,
             customer: props.customer,
             publishableKey: props.publishableKey,
+            paymentToken: props.paymentToken,
             ghlCheckoutUrl,
             ...(props.subscriptionId && { subscriptionId: props.subscriptionId }),
           }),
@@ -441,6 +444,31 @@ function CheckoutPageComponent() {
     const orderId = urlParams.get("orderId") || urlParams.get("ghlOrderId");
     const transactionId =
       urlParams.get("transactionId") || urlParams.get("ghlTransactionId");
+    const paymentToken = urlParams.get("paymentToken");
+
+    if (paymentToken) {
+      const amount = toNumber(urlParams.get("amount"));
+      if (amount === null) {
+        setTimeout(() => setError("Invalid payment link amount."), 0);
+        return;
+      }
+
+      const currency = urlParams.get("currency") || "BDT";
+      setTimeout(() => {
+        setStatusText("Preparing payment session...");
+        void createPaymentSession({
+          amount,
+          currency,
+          paymentToken,
+          customer: {
+            name: "Customer",
+            email: "customer@example.com",
+            phone: "01700000000",
+          },
+        });
+      }, 0);
+      return;
+    }
 
     // --- POPUP RETURN CASE ---
     // When SSLCommerz completes, it redirects back to our /pay?orderId=...&transactionId=...
@@ -517,6 +545,18 @@ function CheckoutPageComponent() {
         } else {
           setError(`Payment failed or cancelled (Status: ${status})`);
           setStatusText(`Payment failed/cancelled.`);
+
+          const errorMsg =
+            status === "CANCELLED"
+              ? { type: "custom_element_close_response" }
+              : {
+                  type: "custom_element_error_response",
+                  error: "Payment declined by provider",
+                };
+          postGhlMessage(window.parent, errorMsg);
+          if (window.top && window.top !== window.parent) {
+            try { postGhlMessage(window.top, errorMsg); } catch { /* cross-origin */ }
+          }
         }
         return;
       }

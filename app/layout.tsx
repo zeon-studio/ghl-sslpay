@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   title: "SSLCommerz GoHighLevel Payment Gateway",
   description:
     "Secure custom payment provider integration for GoHighLevel and SSLCommerz.",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

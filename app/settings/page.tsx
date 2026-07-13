@@ -17,6 +17,46 @@ interface AgencyLocation {
   state?: string;
 }
 
+interface Transaction {
+  id: number;
+  tranId: string;
+  valId: string | null;
+  amount: string;
+  currency: string;
+  status: string;
+  cardType: string | null;
+  createdAt: string;
+}
+
+function getStatusBadgeClass(status: string) {
+  switch (status.toUpperCase()) {
+    case "VALID":
+    case "REFUNDED":
+      return "bg-emerald-500/10 text-emerald-400 border border-emerald-500/25";
+    case "FAILED":
+      return "bg-rose-500/10 text-rose-400 border border-rose-500/25";
+    case "CANCELLED":
+      return "bg-amber-500/10 text-amber-400 border border-amber-500/25";
+    case "PENDING":
+    default:
+      return "bg-sky-500/10 text-sky-400 border border-sky-500/25";
+  }
+}
+
+function formatDateTime(isoString: string) {
+  try {
+    return new Date(isoString).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return isoString;
+  }
+}
+
 export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +67,8 @@ export default function SettingsPage() {
   const [agencyLocations, setAgencyLocations] = useState<AgencyLocation[]>([]);
   const [agencyLocationError, setAgencyLocationError] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
+  const [locationName, setLocationName] = useState<string | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const authStarted = useRef(false); // prevent double-call in React Strict Mode
 
   const [form, setForm] = useState<SettingsState>({
@@ -70,6 +112,23 @@ export default function SettingsPage() {
         }));
       }
       setLoading(false);
+
+      // Best-effort — show this location's transactions below the settings
+      // form so merchants don't need a separate menu item configured in GHL.
+      try {
+        const dashRes = await fetch("/api/dashboard/data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        });
+        const dashData = await dashRes.json();
+        if (dashRes.ok) {
+          setLocationName(dashData.locationName || null);
+          setTransactions(dashData.transactions || []);
+        }
+      } catch {
+        // Non-fatal — settings still work even if transactions fail to load.
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "SSO verification failed");
       setLoading(false);
@@ -271,7 +330,7 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between mb-10 border-b border-white/6 pb-6">
           <div className="flex flex-col">
             <h1 className="text-[1.75rem] font-bold m-0 text-sky-400">
-              SSLCommerz Gateway
+              {locationName || "SSLCommerz Gateway"}
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
               GoHighLevel Payment Middleware Settings
@@ -402,7 +461,10 @@ export default function SettingsPage() {
 
           {/* Provider Type */}
           <div className="mb-7 flex flex-col">
-            <label className="text-sm font-semibold text-slate-300 mb-2.5">Provider Capability</label>
+            <label className="text-sm font-semibold text-slate-300 mb-1">Additional Capability</label>
+            <p className="text-xs text-slate-500 mb-2.5">
+              One-time payments always work. Pick an option below to also enable:
+            </p>
             <div className="grid grid-cols-3 gap-3">
               {(["OneTime", "Recurring", "SaaSMode"] as const).map((type) => (
                 <div
@@ -420,9 +482,9 @@ export default function SettingsPage() {
                     setForm((prev) => ({ ...prev, providerType: type }))
                   }
                 >
-                  {type === "OneTime" && "One-Time"}
-                  {type === "Recurring" && "Recurring"}
-                  {type === "SaaSMode" && "SaaS Mode"}
+                  {type === "OneTime" && "None"}
+                  {type === "Recurring" && "+ Recurring"}
+                  {type === "SaaSMode" && "+ SaaS Mode"}
                 </div>
               ))}
             </div>
@@ -436,7 +498,7 @@ export default function SettingsPage() {
               </svg>
               <div>
                 <strong className="text-sky-200">Recurring via GHL Manual Invoice:</strong>
-                <span className="ml-1">For each billing cycle, GHL sends an invoice email to the customer with a payment link. The customer clicks the link and pays through SSLCommerz — no card tokenization or off-session charges required.</span>
+                <span className="ml-1">For each billing cycle, GHL sends an invoice email to the customer with a payment link. The customer clicks the link and pays through SSLCommerz — no card tokenization or off-session charges required. One-time payments keep working as normal alongside this.</span>
               </div>
             </div>
           )}
@@ -462,6 +524,44 @@ export default function SettingsPage() {
             {submitting ? "Saving & Connecting..." : "Save Settings & Connect Provider"}
           </button>
         </form>
+
+        {/* Transactions — shown on the same page so merchants don't need a
+            separate Custom Menu Link configured in GHL just to see these. */}
+        <div className="mt-10 pt-8 border-t border-white/6">
+          <h2 className="text-lg font-semibold text-white mb-4">Your Transactions</h2>
+          {transactions.length === 0 ? (
+            <p className="text-slate-500 text-sm py-6 text-center">No transactions yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-slate-500 border-b border-white/8">
+                    <th className="py-2 pr-4 font-medium">Transaction ID</th>
+                    <th className="py-2 pr-4 font-medium">Amount</th>
+                    <th className="py-2 pr-4 font-medium">Card Type</th>
+                    <th className="py-2 pr-4 font-medium">Status</th>
+                    <th className="py-2 pr-4 font-medium">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transactions.map((tx) => (
+                    <tr key={tx.id} className="border-b border-white/5">
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-300">{tx.tranId}</td>
+                      <td className="py-3 pr-4 text-slate-200">{tx.amount} {tx.currency}</td>
+                      <td className="py-3 pr-4 text-slate-400">{tx.cardType ?? "—"}</td>
+                      <td className="py-3 pr-4">
+                        <span className={`px-2 py-1 rounded-md text-xs font-semibold ${getStatusBadgeClass(tx.status)}`}>
+                          {tx.status}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-slate-500 text-xs">{formatDateTime(tx.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

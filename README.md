@@ -201,7 +201,7 @@ curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/conn
 | `/api/payments/ipn` | POST | SSLCommerz IPN webhook (async) |
 | `/api/payments/status` | GET | Transaction status polling |
 | `/api/payments/query` | POST | GHL queryUrl handler (verify/refund/subscriptions) |
-| `/api/dashboard/data` | POST | Per-merchant transaction dashboard data (SSO-scoped) |
+| `/api/dashboard/data` | POST | Per-merchant transaction data, fetched by `/settings` (SSO-scoped) |
 
 ---
 
@@ -291,10 +291,9 @@ ghl-sslpay/
 │   │   │   ├── status/route.ts      # Status polling
 │   │   │   └── query/route.ts       # GHL queryUrl
 │   │   ├── settings/route.ts        # Settings save API
-│   │   └── dashboard/data/route.ts  # Per-merchant dashboard data (SSO-scoped)
+│   │   └── dashboard/data/route.ts  # Per-merchant transaction data (SSO-scoped), used by /settings
 │   ├── pay/                         # Checkout iframe page
-│   ├── settings/                    # Settings iframe page
-│   ├── dashboard/                   # Per-merchant transactions view (GHL Custom Page)
+│   ├── settings/                    # Settings + transactions view (GHL Custom Page)
 │   ├── privacy/                     # Privacy Policy page
 │   ├── terms/                       # Terms of Service page
 │   └── page.tsx                     # Home/status page

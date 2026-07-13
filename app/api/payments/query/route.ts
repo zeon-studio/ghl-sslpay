@@ -5,6 +5,11 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+// GHL expects American-spelled status enums ("canceled", not "cancelled")
+function toGhlSubscriptionStatus(status: string): string {
+  return status === "CANCELLED" ? "canceled" : status.toLowerCase();
+}
+
 const QuerySchema = z.object({
   type: z.enum(["verify", "charge_payment", "refund", "create_subscription", "cancel_subscription"]),
   transactionId: z.string().optional(),
@@ -114,7 +119,7 @@ export async function POST(request: NextRequest) {
       const subscriptionSnapshot = sub
         ? {
             id: sub.ghlSubscriptionId,
-            status: sub.status.toLowerCase(),
+            status: toGhlSubscriptionStatus(sub.status),
             createdAt: Math.floor(sub.createdAt.getTime() / 1000),
             nextCharge: sub.nextChargeAt
               ? Math.floor(sub.nextChargeAt.getTime() / 1000)
@@ -136,7 +141,7 @@ export async function POST(request: NextRequest) {
         },
         ...(transaction.status === "REFUNDED" && { refunded: true }),
         ...(sub && {
-          subscriptionStatus: sub.status.toLowerCase(),
+          subscriptionStatus: toGhlSubscriptionStatus(sub.status),
           subscriptionSnapshot,
         }),
       });
@@ -226,15 +231,32 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      await prisma.subscription.update({
+      // Use upsert so we don't fail if the subscription was never created in our DB
+      const subscription = await prisma.subscription.upsert({
         where: { ghlSubscriptionId },
-        data: { status: "CANCELLED" },
+        update: { status: "CANCELLED" },
+        create: {
+          locationId: provider.locationId,
+          ghlSubscriptionId,
+          pattern: "ghl_manual",
+          status: "CANCELLED",
+        },
       });
 
-      return NextResponse.json({ success: true, status: "cancelled" });
+      return NextResponse.json({
+        success: true,
+        subscriptionId: ghlSubscriptionId,
+        status: "canceled",
+        subscriptionSnapshot: {
+          id: subscription.ghlSubscriptionId,
+          status: "canceled",
+          createdAt: Math.floor(subscription.createdAt.getTime() / 1000),
+          nextCharge: null,
+        },
+      });
     } catch (err: unknown) {
       console.error("cancel_subscription error:", err);
-      return NextResponse.json({ success: false, message: "Subscription not found or already cancelled" });
+      return NextResponse.json({ success: false, message: "Failed to cancel subscription" });
     }
   }
 

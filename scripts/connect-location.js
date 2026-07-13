@@ -180,8 +180,27 @@ async function main() {
   console.log("  Status :", ghlResponse.status);
   console.log("  Response:", resText);
 
-  // Step C: Verify the stored config
-  console.log("\nStep 3: Verifying GHL provider config...");
+  // Step C: Register capabilities (refunds, subscription schedules)
+  const capabilitiesPayload = {
+    supportsRefunds: true,
+    supportsSubscriptionSchedules: false,
+  };
+
+  console.log("\nStep 3: Updating GHL provider capabilities...");
+  const capsRes = await fetch(
+    `${GHL_BASE}/payments/custom-provider/capabilities?locationId=${locationId}`,
+    {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(capabilitiesPayload),
+    },
+  );
+  const capsText = await capsRes.text();
+  console.log("  Status :", capsRes.status);
+  console.log("  Response:", capsText);
+
+  // Step D: Verify the stored config
+  console.log("\nStep 4: Verifying GHL provider config...");
   const verifyRes = await fetch(
     `${GHL_BASE}/payments/custom-provider/connect?locationId=${locationId}`,
     { method: "GET", headers },

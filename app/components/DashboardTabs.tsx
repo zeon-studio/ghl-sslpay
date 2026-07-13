@@ -211,12 +211,14 @@ export default function DashboardTabs({
                 🔌 Connect Platform
               </a>
             )}
-            <a
-              href="/settings?sso_token=test_sso_token"
-              className="flex-1 min-w-50 flex items-center justify-center gap-3 bg-white/5 border border-white/10 px-6 py-4 rounded-xl text-white font-semibold no-underline transition-all duration-200 hover:bg-blue-500 hover:border-blue-500 hover:-translate-y-px"
-            >
-              ⚙️ Setup Settings Panel
-            </a>
+            {process.env.NODE_ENV !== "production" && (
+              <a
+                href="/settings?sso_token=test_sso_token"
+                className="flex-1 min-w-50 flex items-center justify-center gap-3 bg-white/5 border border-white/10 px-6 py-4 rounded-xl text-white font-semibold no-underline transition-all duration-200 hover:bg-blue-500 hover:border-blue-500 hover:-translate-y-px"
+              >
+                ⚙️ Setup Settings Panel
+              </a>
+            )}
             <a
               href="/pay?amount=100&currency=BDT&transactionId=sandbox_test"
               className="flex-1 min-w-50 flex items-center justify-center gap-3 bg-white/5 border border-white/10 px-6 py-4 rounded-xl text-white font-semibold no-underline transition-all duration-200 hover:bg-blue-500 hover:border-blue-500 hover:-translate-y-px"

@@ -26,6 +26,49 @@ This document summarizes the current architecture, implementation status, config
   - `subscriptionSnapshot` returned in verify response → GHL reads `status: "active"` → marks subscription Active
   - Both `create_subscription` and `cancel_subscription` types are also handled in the query route
 
+- **Subscription cancellation from GHL** — confirmed working as of 2026-07-13.
+  - Root cause of "Failed to cancel the Custom Provider subscription": the `cancel_subscription` (and `verify`) response returned `status: "cancelled"` (British spelling). GHL's Custom Provider contract does an exact string match on `"canceled"` (American spelling) — every cancel call was silently rejected by GHL even though our DB update always succeeded.
+  - Fixed in `app/api/payments/query/route.ts`: added `toGhlSubscriptionStatus()` helper mapping `CANCELLED` → `"canceled"`, used in both the `cancel_subscription` response and the `verify` response's `subscriptionStatus`/`subscriptionSnapshot.status`.
+  - Also hardened: `cancel_subscription` uses `prisma.subscription.upsert()` instead of `.update()`, so cancelling a subscription that was never created in our DB (e.g. cancelled before any payment/verify call) no longer 500s.
+
+- **Refund capability regression** — diagnosed and fixed 2026-07-13.
+  - Refund action disappeared from the GHL Transactions list ⋮ menu after a location was reconnected via `scripts/connect-location.js`.
+  - Root cause: that script's Step A/B (provider config + connect) never called `updateProviderCapabilities()` — reconnecting a location silently reset `supportsRefunds` to `false` on GHL's side, even though the DB and provider config looked correct.
+  - Fixed: `scripts/connect-location.js` now has a Step C that PUTs `{ supportsRefunds: true, supportsSubscriptionSchedules: false }` to `/payments/custom-provider/capabilities` before the final verify step, matching what `app/api/settings/route.ts` and `app/api/admin/sync-provider/route.ts` already did.
+  - If refunds ever disappear again, `node scripts/check-provider.js <locationId>` re-sends this PUT as a diagnostic/repair action.
+
+---
+
+## 🔒 Security Hardening (2026-07-13)
+
+Audited the app for public-release readiness and found the root dashboard (`/`) had **zero authentication** — anyone with the app's URL could view every connected location, every transaction, and raw webhook log payloads, which include **live/test API keys in plaintext** (GHL sends `apiKey` in the `cancel_subscription`/`verify`/etc. request bodies we log verbatim to `WebhookLog`). Alongside it, two auth-bypass paths were reachable in production. All three are fixed:
+
+1. **`test_sso_token` dev bypass reachable in production** — `app/api/auth/sso/route.ts` and `app/api/settings/route.ts` accepted the literal string `"test_sso_token"` as a full SSO bypass, hardcoded to target the real production `locationId` (`rqLIPNG5ot0rHYaQezOk`). Anyone hitting `/settings?sso_token=test_sso_token` in production could overwrite that location's live SSLCommerz credentials without ever going through real GHL SSO.
+   - Fixed: both routes now gate `token === "test_sso_token"` behind `ALLOW_TEST_SSO_TOKEN = process.env.NODE_ENV !== "production"`.
+   - The "⚙️ Setup Settings Panel" dev link in `DashboardTabs.tsx` (which used this token) is now also hidden when `NODE_ENV === "production"`.
+
+2. **`/api/admin/sync-provider` had no auth at all** — any POST request could re-register provider config + capabilities for all connected locations.
+   - Fixed: gated behind `SHOW_SYNC_PROVIDER=true`; returns 404 otherwise. This is an on/off switch, not real auth — it's a solo-owner endpoint, so keep `SHOW_SYNC_PROVIDER=false` in production except when you're actively using it.
+
+3. **Root dashboard (`/`) fully public** — now gated behind a shared secret.
+   - `app/page.tsx` reads `?key=` from `searchParams` and compares it to `process.env.ADMIN_DASHBOARD_KEY`.
+   - No match (or `ADMIN_DASHBOARD_KEY` unset) → renders a minimal public landing (`PublicLanding` component: logo, tagline, "🔌 Connect with GoHighLevel" button linking to `/api/auth/ghl`). No DB queries run in this path.
+   - Match → renders the existing full `DashboardTabs` admin view (Overview/Locations, Transactions, Webhook & API Logs).
+   - This is intentionally a simple query-string shared secret, not a session/cookie system — good enough for solo/admin use, but the key can end up in browser history and server access logs. Revisit with proper auth (or at least a cookie set once, so the key isn't repeatedly in the URL) if more than one admin needs access.
+
+New env vars (see `.env.example`): `ADMIN_DASHBOARD_KEY` (unset = dashboard shows public landing only), `SHOW_SYNC_PROVIDER` (unset/`false` = sync endpoint returns 404).
+
+---
+
+## 👤 Per-Merchant Dashboard (2026-07-13)
+
+The `/` dashboard (above) is a global, owner-only, all-locations view gated by `ADMIN_DASHBOARD_KEY`. Merchants (each GHL sub-account) needed their own view showing **only their own transactions** — added as a separate surface, not a mode of `/`:
+
+- **`app/dashboard/page.tsx`** — new merchant-facing page. Copies the exact SSO handshake `app/settings/page.tsx` already uses (URL `?sso_token=`/`?token=` first, then `postMessage` handshake with the parent GHL iframe as fallback). Renders a simple transactions table (ID, amount, card type, status, date) for whichever location GHL's SSO token identifies.
+- **`app/api/dashboard/data/route.ts`** — new POST endpoint. Decrypts the SSO token via `decryptSSOToken()` (same as `/api/auth/sso`; `test_sso_token` bypass is dev-only, same `ALLOW_TEST_SSO_TOKEN` guard) to get `locationId`, then queries `Transaction` and `LocationProvider` **filtered by that `locationId` only**. A merchant can never see another location's data because the identity comes from GHL's signed SSO token, never from client input.
+- Not wired into GHL's UI yet: GHL's Custom Payment Provider integration doesn't have a slot for an arbitrary merchant page beyond `settingsUrl`/`paymentsUrl`/`queryUrl`. To surface `/dashboard` inside a sub-account's nav, register it as a **Custom Menu Link** in the GHL Marketplace app settings (Menu Links → add link → URL `https://your-domain.com/dashboard`, opened as an iframe) so GHL passes the SSO token the same way it does for `/settings`.
+- Deliberately excludes `rawGatewayPayload` and raw webhook logs from the merchant response — those are debugging surfaces for you, not a customer-facing feature.
+
 ---
 
 ## 🚀 Accomplishments (Chronological)
@@ -200,8 +243,31 @@ node scripts/connect-location.js <locationId> <storeId> <storePassword> sandbox
 
 - [x] **Refund Flow** — `initiateRefund()` in SSLCommerz client, correct endpoint + idempotency + audit log. GHL refund button confirmed working from Transactions list page.
 - [x] **Subscription / Recurring Payments** — Confirmed working end-to-end 2026-07-11. Subscription shows **Active** in GHL after checkout.
-- [x] **Admin Sync Endpoint** (`/api/admin/sync-provider`) — re-registers provider + capabilities with GHL using current `.env` URLs
+- [x] **Subscription Cancellation** — Confirmed working 2026-07-13 (see spelling-bug fix above).
+- [x] **Admin Sync Endpoint** (`/api/admin/sync-provider`) — re-registers provider + capabilities with GHL using current `.env` URLs. Now auth-gated.
+- [x] **Dashboard/admin-endpoint auth hardening** — see Security Hardening section above.
 - [ ] **Multi-currency Support** — allow per-location currency configuration beyond BDT
 - [ ] **Webhook Retry Logic** — auto-retry failed IPN processing
-- [ ] **Production Hardening** — swap Tunnelmole for a stable domain, enable live SSLCommerz mode
 - [ ] **GHL Marketplace Webhook** — register `subscription.charged` / `subscription.cancelled` webhooks to sync subscription state back to GHL automatically
+
+---
+
+## 🚦 Public Release Checklist
+
+**Blocking — must do before going live:**
+- [ ] **Swap Tunnelmole for a stable production domain.** `NEXT_PUBLIC_APP_URL`, `GHL_REDIRECT_URI` and the GHL Marketplace app's registered URLs (Settings/Checkout/Query) all currently point at a Tunnelmole URL that changes every time it restarts. Deploy to a real host (Vercel, Railway, VPS, etc.) with a fixed domain, then update `.env` and re-register the provider (`node scripts/connect-location.js ...` or `/api/admin/sync-provider`) with the final URL.
+- [ ] **Switch SSLCommerz to live mode** for locations going to production — `sslczEnvironment` is currently `"sandbox"` for the connected test location; verify each merchant's live Store ID/Password before they process real payments.
+- [ ] **Set `ADMIN_DASHBOARD_KEY`** in the production environment to a strong random value (`openssl rand -hex 32`) — without it the admin dashboard stays locked to the public landing only. Keep `SHOW_SYNC_PROVIDER=false` in production and only flip it to `true` when you personally need to re-sync a location.
+- [ ] **Enable the SSLCommerz IPN IP allowlist** — `proxy.ts` has the enforcement block commented out (`isIPAllowed`). Confirm SSLCommerz's real production IP ranges (the ones in `SSLCZ_ALLOWED_IPS` are placeholders) and uncomment before launch, or accept relying on MD5 signature verification alone.
+- [ ] **Run `pnpm verify` (`scripts/verify-sandbox.mjs`) and a full manual funnel test** (one-time purchase, subscription create, subscription cancel, refund) against the final production domain before announcing.
+
+**Should do soon after / recommended:**
+- [ ] Replace the in-memory rate limiter in `proxy.ts` with something that survives multiple instances/restarts (e.g. `@upstash/ratelimit`) if deploying to more than one server/region.
+- [ ] Replace the `?key=` query-string admin auth with a cookie-based login (see Security Hardening note above) if more than one person needs dashboard access.
+- [ ] GHL Marketplace listing requirements (outside this repo): privacy policy URL, terms of service URL, support contact, app icon/screenshots, and submitting the app version for GHL review.
+- [ ] Decide on `/api/subscriptions` (`app/api/subscriptions/route.ts`) — a separate POST/DELETE subscription-management API that nothing in this codebase or GHL's queryUrl contract currently calls. Either wire it up to something or remove it to avoid confusion with the `query` route's `create_subscription`/`cancel_subscription` handling.
+
+**Not blocking, tracked for later:**
+- [ ] Multi-currency support (see above)
+- [ ] Webhook retry logic for failed IPN processing
+- [ ] `subscription.charged` / `subscription.cancelled` GHL Marketplace webhooks for automatic state sync

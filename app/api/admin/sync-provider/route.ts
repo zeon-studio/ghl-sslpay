@@ -5,6 +5,10 @@ import { NextRequest, NextResponse } from "next/server";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
 export async function POST(request: NextRequest) {
+  if (process.env.SHOW_SYNC_PROVIDER !== "true") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   try {
     const body = await request.json().catch(() => ({}));
     const targetLocationId: string | undefined = body.locationId;

@@ -6,6 +6,10 @@ import {
   type GHLLocationSummary,
 } from "@/lib/ghl/locations";
 
+// test_sso_token bypasses real GHL SSO verification and targets a hardcoded
+// locationId — must never be honored outside local development.
+const ALLOW_TEST_SSO_TOKEN = process.env.NODE_ENV !== "production";
+
 export async function POST(request: NextRequest) {
   try {
     const { token } = await request.json();
@@ -14,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     let context;
-    if (token === "test_sso_token") {
+    if (token === "test_sso_token" && ALLOW_TEST_SSO_TOKEN) {
       context = {
         activeLocation: {
           id: "rqLIPNG5ot0rHYaQezOk", // Match the actual active location for convenience

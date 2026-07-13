@@ -5,6 +5,10 @@ import { decryptSSOToken } from "@/lib/ghl/sso";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
+// test_sso_token bypasses real GHL SSO verification and targets a hardcoded
+// locationId — must never be honored outside local development.
+const ALLOW_TEST_SSO_TOKEN = process.env.NODE_ENV !== "production";
+
 export async function POST(request: NextRequest) {
   try {
     const {
@@ -20,7 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     let context;
-    if (token === "test_sso_token") {
+    if (token === "test_sso_token" && ALLOW_TEST_SSO_TOKEN) {
       context = {
         activeLocation: {
           id: "rqLIPNG5ot0rHYaQezOk",
@@ -52,7 +56,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!existing) {
-      if (token === "test_sso_token") {
+      if (token === "test_sso_token" && ALLOW_TEST_SSO_TOKEN) {
         // Auto-create a mock provider row for development sandbox
         existing = await prisma.locationProvider.create({
           data: {
@@ -134,7 +138,7 @@ export async function POST(request: NextRequest) {
     };
 
     let ghlResponse = null;
-    if (token === "test_sso_token") {
+    if (token === "test_sso_token" && ALLOW_TEST_SSO_TOKEN) {
       // test_sso_token is a dev bypass — never call real GHL API with a mock token
       ghlResponse = {
         message: "Mock GHL Connect Success (Bypassed for test_sso_token)",

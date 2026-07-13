@@ -48,13 +48,15 @@ const EMBED_HEADERS = RELAX_FRAME_ANCESTORS
       },
     ];
 
+// /pay is deliberately excluded here: merchant funnels can be hosted on any
+// custom domain the merchant owns, so a fixed frame-ancestors allowlist
+// can't cover a multi-tenant app. It also doesn't expose account
+// credentials or admin data — it's a checkout handshake that redirects to
+// SSLCommerz's own hosted payment page — so leaving it unrestricted is an
+// acceptable tradeoff. /settings only ever loads legitimately inside GHL
+// itself (Custom Page / Manage Integration), so it keeps the strict list.
 const EMBED_HEADER_ROUTES = EMBED_HEADERS.length
   ? [
-      {
-        // Allow the /pay and /settings pages to be embedded as iframes in GHL
-        source: "/pay/:path*",
-        headers: EMBED_HEADERS,
-      },
       {
         source: "/settings/:path*",
         headers: EMBED_HEADERS,

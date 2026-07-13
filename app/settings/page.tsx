@@ -69,6 +69,7 @@ export default function SettingsPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [locationName, setLocationName] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [activeTab, setActiveTab] = useState<"settings" | "transactions">("settings");
   const authStarted = useRef(false); // prevent double-call in React Strict Mode
 
   const [form, setForm] = useState<SettingsState>({
@@ -324,10 +325,10 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4 py-8 font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-150 w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up">
+      <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-3xl w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up">
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-10 border-b border-white/6 pb-6">
+        <div className="flex items-center justify-between mb-6 border-b border-white/6 pb-6">
           <div className="flex flex-col">
             <h1 className="text-[1.75rem] font-bold m-0 text-sky-400">
               {locationName || "SSLCommerz Gateway"}
@@ -344,6 +345,31 @@ export default function SettingsPage() {
           />
         </div>
 
+        {/* Tabs */}
+        <div className="flex gap-2 mb-8">
+          {(
+            [
+              { key: "settings", label: "⚙️ Settings" },
+              { key: "transactions", label: "💳 Transactions" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                activeTab === tab.key
+                  ? "bg-indigo-500/15 border border-indigo-500 text-indigo-200"
+                  : "border border-white/8 text-slate-400 hover:border-white/20 hover:text-slate-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "settings" && (
+        <>
         {/* Error banner */}
         {error && (
           <div className="bg-red-500/8 border border-red-500/20 text-red-300 px-4 py-3.5 rounded-xl text-sm mb-6 flex items-center gap-2">
@@ -524,10 +550,13 @@ export default function SettingsPage() {
             {submitting ? "Saving & Connecting..." : "Save Settings & Connect Provider"}
           </button>
         </form>
+        </>
+        )}
 
         {/* Transactions — shown on the same page so merchants don't need a
             separate Custom Menu Link configured in GHL just to see these. */}
-        <div className="mt-10 pt-8 border-t border-white/6">
+        {activeTab === "transactions" && (
+        <div>
           <h2 className="text-lg font-semibold text-white mb-4">Your Transactions</h2>
           {transactions.length === 0 ? (
             <p className="text-slate-500 text-sm py-6 text-center">No transactions yet.</p>
@@ -562,6 +591,7 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

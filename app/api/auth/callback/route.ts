@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     await exchangeCode(code, redirectUri);
 
     // Render a premium success page instructing the user that installation succeeded
-    return clearOauthCookies(
+    const successResponse = clearOauthCookies(
       new NextResponse(
         `<!DOCTYPE html>
       <html>
@@ -155,6 +155,19 @@ export async function GET(request: NextRequest) {
         { headers: { "Content-Type": "text/html" } },
       ),
     );
+
+    // Marks this browser (the one that just completed OAuth) so the public
+    // landing page can greet it as connected — not a global "someone
+    // installed this app somewhere" flag, just this visitor's own history.
+    successResponse.cookies.set("ghl_installed", "true", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+
+    return successResponse;
   } catch (err: unknown) {
     console.error("GHL OAuth callback error:", err);
     const rawMessage =

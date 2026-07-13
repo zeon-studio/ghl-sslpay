@@ -52,7 +52,8 @@ Audited the app for public-release readiness and found the root dashboard (`/`) 
 
 3. **Root dashboard (`/`) fully public** — now gated behind a shared secret.
    - `app/page.tsx` reads `?key=` from `searchParams` and compares it to `process.env.ADMIN_DASHBOARD_KEY`.
-   - No match (or `ADMIN_DASHBOARD_KEY` unset) → renders a minimal public landing (`PublicLanding` component: logo, tagline, "🔌 Connect with GoHighLevel" button linking to `/api/auth/ghl`). No DB queries run in this path.
+   - No match (or `ADMIN_DASHBOARD_KEY` unset) → renders a minimal public landing (`PublicLanding` component: logo, tagline, "🔌 Connect with GoHighLevel" CTA linking to `/api/auth/ghl`). No transaction/location/webhook DB queries run in this path.
+   - This page has no way to know *who* is visiting, so it never shows "Connected" based on global DB state (a `locationProvider.count() > 0` check was tried and reverted — it showed "Connected" to every anonymous visitor once *any* customer installed, which is wrong). Instead, `app/api/auth/callback/route.ts` sets a per-browser `ghl_installed=true` cookie (httpOnly, 1yr) the moment OAuth succeeds for that visitor; `/` reads it via `cookies()` to greet that same browser as connected on return visits. Nobody else's browser is affected.
    - Match → renders the existing full `DashboardTabs` admin view (Overview/Locations, Transactions, Webhook & API Logs).
    - This is intentionally a simple query-string shared secret, not a session/cookie system — good enough for solo/admin use, but the key can end up in browser history and server access logs. Revisit with proper auth (or at least a cookie set once, so the key isn't repeatedly in the URL) if more than one admin needs access.
 

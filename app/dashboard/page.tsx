@@ -25,12 +25,13 @@ interface ProviderSummary {
 export default function MerchantDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderSummary | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const authStarted = useRef(false); // prevent double-call in React Strict Mode
 
-  const doAuthenticate = async (token: string) => {
+  const doAuthenticate = async (token: string, source: string) => {
     try {
       const res = await fetch("/api/dashboard/data", {
         method: "POST",
@@ -38,7 +39,10 @@ export default function MerchantDashboardPage() {
         body: JSON.stringify({ token }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to authenticate");
+      if (!res.ok) {
+        setDebugInfo(`source: ${source}\ntoken (first 40 chars): ${token.slice(0, 40)}...`);
+        throw new Error(data.error || "Failed to authenticate");
+      }
       setLocationId(data.locationId);
       setProvider(data.provider);
       setTransactions(data.transactions || []);
@@ -58,9 +62,16 @@ export default function MerchantDashboardPage() {
 
     const p = new URLSearchParams(window.location.search);
     const urlToken = p.get("sso_token") || p.get("token");
+    const urlLocationId = p.get("locationId");
     if (urlToken) {
-      setTimeout(() => doAuthenticate(urlToken), 0);
+      setTimeout(() => doAuthenticate(urlToken, `url param (query: ${window.location.search})`), 0);
       return;
+    }
+    if (urlLocationId && !urlToken) {
+      // GHL sent a plain locationId in the URL, not an encrypted token —
+      // record it for diagnostics; falls through to the postMessage attempt below.
+      const query = window.location.search;
+      setTimeout(() => setDebugInfo(`URL has locationId=${urlLocationId} but no sso_token/token param. Full query: ${query}`), 0);
     }
 
     if (window.parent === window) {
@@ -78,11 +89,12 @@ export default function MerchantDashboardPage() {
         const token =
           typeof data === "string"
             ? data
-            : (data.payload || data.data?.ssoToken || data.data?.token || data.ssoToken || data.token || data.userData);
+            : (data.data?.ssoToken || data.data?.token || data.ssoToken || data.token || data.userData || data.payload);
         if (token) {
           window.removeEventListener("message", handleMessage);
           clearTimeout(timeoutId);
-          setTimeout(() => doAuthenticate(token), 0);
+          const shape = typeof data === "string" ? "string" : Object.keys(data).join(", ");
+          setTimeout(() => doAuthenticate(token, `postMessage (keys: ${shape})`), 0);
         }
       }
     };
@@ -151,6 +163,11 @@ export default function MerchantDashboardPage() {
         <div className="bg-white/4 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-xl w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] text-center">
           <h2 className="text-xl font-semibold text-white mb-4">Connection Error</h2>
           <p className="text-slate-400 text-sm">{error}</p>
+          {debugInfo && (
+            <pre className="mt-4 text-left text-xs text-slate-500 bg-black/30 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap break-all">
+              {debugInfo}
+            </pre>
+          )}
         </div>
       </div>
     );

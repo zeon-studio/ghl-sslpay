@@ -105,7 +105,7 @@ export default function SettingsPage() {
         const token =
           typeof data === "string"
             ? data
-            : (data.payload || data.data?.ssoToken || data.data?.token || data.ssoToken || data.token || data.userData);
+            : (data.data?.ssoToken || data.data?.token || data.ssoToken || data.token || data.userData || data.payload);
         if (token) {
           window.removeEventListener("message", handleMessage);
           clearTimeout(timeoutId);

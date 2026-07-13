@@ -200,8 +200,8 @@ curl -X POST "https://services.leadconnectorhq.com/payments/custom-provider/conn
 | `/api/payments/cancel` | POST | SSLCommerz cancellation callback |
 | `/api/payments/ipn` | POST | SSLCommerz IPN webhook (async) |
 | `/api/payments/status` | GET | Transaction status polling |
-| `/api/payments/query` | POST | GHL queryUrl handler (verify/refund) |
-| `/api/subscriptions` | POST/DELETE | Subscription lifecycle management |
+| `/api/payments/query` | POST | GHL queryUrl handler (verify/refund/subscriptions) |
+| `/api/dashboard/data` | POST | Per-merchant transaction dashboard data (SSO-scoped) |
 
 ---
 
@@ -291,9 +291,12 @@ ghl-sslpay/
 │   │   │   ├── status/route.ts      # Status polling
 │   │   │   └── query/route.ts       # GHL queryUrl
 │   │   ├── settings/route.ts        # Settings save API
-│   │   └── subscriptions/route.ts   # Subscription management
+│   │   └── dashboard/data/route.ts  # Per-merchant dashboard data (SSO-scoped)
 │   ├── pay/                         # Checkout iframe page
 │   ├── settings/                    # Settings iframe page
+│   ├── dashboard/                   # Per-merchant transactions view (GHL Custom Page)
+│   ├── privacy/                     # Privacy Policy page
+│   ├── terms/                       # Terms of Service page
 │   └── page.tsx                     # Home/status page
 ├── lib/
 │   ├── crypto/aes.ts                # AES-256-GCM encryption

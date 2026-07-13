@@ -27,6 +27,7 @@ export default function MerchantDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
+  const [locationName, setLocationName] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderSummary | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const authStarted = useRef(false); // prevent double-call in React Strict Mode
@@ -44,6 +45,7 @@ export default function MerchantDashboardPage() {
         throw new Error(data.error || "Failed to authenticate");
       }
       setLocationId(data.locationId);
+      setLocationName(data.locationName || null);
       setProvider(data.provider);
       setTransactions(data.transactions || []);
       setLoading(false);
@@ -179,7 +181,7 @@ export default function MerchantDashboardPage() {
         <header className="flex justify-between items-center border-b border-white/8 pb-6 mb-6">
           <div>
             <h1 className="text-2xl font-extrabold text-sky-400 tracking-tight mb-1">
-              Your Transactions
+              {locationName || "Your Transactions"}
             </h1>
             <p className="text-slate-400 text-sm">
               {provider?.sslczStoreId} · {provider?.sslczEnvironment} · {provider?.providerType}

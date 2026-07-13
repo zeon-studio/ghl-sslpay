@@ -1,4 +1,4 @@
-import { getAgencyAccessToken } from "./oauth";
+import { getAccessToken, getAgencyAccessToken } from "./oauth";
 
 const GHL_API_BASE_URL =
   process.env.GHL_API_BASE_URL || "https://services.leadconnectorhq.com";
@@ -54,13 +54,39 @@ function extractLocations(payload: unknown): GHLLocationSummary[] {
 
   for (const key of ["locations", "location", "data", "items", "results"]) {
     const value = record[key];
-    if (Array.isArray(value)) {
+    // GHL wraps a single-location response as { location: {...} } (an
+    // object, not an array) — recurse into it either way.
+    if (Array.isArray(value) || asRecord(value)) {
       return extractLocations(value);
     }
   }
 
   const single = normalizeLocation(record);
   return single ? [single] : [];
+}
+
+export async function getLocationDetails(
+  locationId: string,
+): Promise<GHLLocationSummary | null> {
+  const token = await getAccessToken(locationId);
+
+  const response = await fetch(`${GHL_API_BASE_URL}/locations/${locationId}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Version: "v3",
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(
+      `Failed to fetch GHL location details: ${response.status} - ${errText}`,
+    );
+  }
+
+  const locations = extractLocations(await response.json());
+  return locations[0] ?? null;
 }
 
 export async function searchAgencyLocations(companyId: string) {

@@ -86,9 +86,31 @@ export async function GET(request: NextRequest) {
               border-radius: 24px;
               box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
               text-align: center;
-              max-width: 450px;
+              max-width: 500px;
               width: 100%;
               animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            .steps {
+              text-align: left;
+              background: rgba(15, 23, 42, 0.6);
+              border: 1px solid rgba(255, 255, 255, 0.08);
+              border-radius: 16px;
+              padding: 1.25rem 1.5rem;
+              margin: 0 0 2rem 0;
+            }
+            .steps ol {
+              margin: 0;
+              padding: 0 0 0 1.25rem;
+              color: #cbd5e1;
+              font-size: 0.9rem;
+              line-height: 1.9;
+            }
+            .steps li::marker {
+              color: #3b82f6;
+              font-weight: 700;
+            }
+            .steps strong {
+              color: #ffffff;
             }
             @keyframes fadeIn {
               from { opacity: 0; transform: translateY(20px); }
@@ -147,7 +169,16 @@ export async function GET(request: NextRequest) {
               </svg>
             </div>
             <h1>Installation Successful!</h1>
-            <p>SSLCommerz is now connected to your GoHighLevel account. You may now close this window and proceed to configure your store credentials under the Settings menu in GoHighLevel.</p>
+            <p>SSLCommerz is now connected to your GoHighLevel account. One more step to start accepting payments — configure your store credentials:</p>
+            <div class="steps">
+              <ol>
+                <li>Close this window and return to GoHighLevel</li>
+                <li>Go to <strong>Payments &rarr; Integrations</strong></li>
+                <li>Find <strong>SSLPay</strong> under Custom Providers</li>
+                <li>Click <strong>Manage</strong> to open Settings</li>
+                <li>Enter your SSLCommerz Store ID &amp; Password, then Save</li>
+              </ol>
+            </div>
             <button class="btn" onclick="window.close()">Close Window</button>
           </div>
         </body>

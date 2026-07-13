@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { decryptSSOToken } from "@/lib/ghl/sso";
+import { getLocationDetails } from "@/lib/ghl/locations";
 
 // test_sso_token bypasses real GHL SSO verification and targets a hardcoded
 // locationId — must never be honored outside local development.
@@ -50,9 +51,20 @@ export async function POST(request: NextRequest) {
       take: 50,
     });
 
+    // Best-effort — GHL doesn't include the location name in the SSO
+    // context, so fetch it separately. Never block the dashboard on this.
+    let locationName: string | undefined;
+    try {
+      const details = await getLocationDetails(locationId);
+      locationName = details?.name;
+    } catch (err) {
+      console.error("Failed to fetch location name:", err);
+    }
+
     return NextResponse.json({
       success: true,
       locationId,
+      locationName,
       provider: {
         sslczStoreId: provider.sslczStoreId,
         sslczEnvironment: provider.sslczEnvironment,

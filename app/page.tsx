@@ -3,10 +3,12 @@ import DashboardTabs from "./components/DashboardTabs";
 
 // Gates the admin dashboard (locations, transactions, raw webhook payloads —
 // including plaintext API keys) behind a shared secret. Customers/installers
-// only ever see the public landing view below. `isConnected` is a plain
-// boolean (at least one location installed) — no transaction/webhook/API-key
-// data is ever queried or exposed on this path.
-function PublicLanding({ isConnected }: { isConnected: boolean }) {
+// only ever see the public landing view below. This is a static, sessionless
+// page — it cannot know whether the current visitor personally has the app
+// installed, so it always shows a generic "Connect" CTA rather than guessing
+// (a global "any location installed" flag would show as "Connected" to every
+// anonymous visitor once any customer installs, which is misleading).
+function PublicLanding() {
   return (
     <div className="min-h-screen bg-zinc-950 text-slate-100 px-8 py-16 flex flex-col items-center font-sans">
       <div className="w-full max-w-2xl bg-white/4 backdrop-blur-xl border border-white/8 rounded-3xl p-12 shadow-[0_20px_40px_rgba(0,0,0,0.4)] text-center">
@@ -22,18 +24,12 @@ function PublicLanding({ isConnected }: { isConnected: boolean }) {
         <p className="text-slate-400 text-base mb-8">
           SSLCommerz Custom Payment Provider for GoHighLevel
         </p>
-        {isConnected ? (
-          <div className="inline-flex items-center justify-center gap-3 bg-emerald-600/15 border border-emerald-600/40 px-6 py-4 rounded-xl text-emerald-300 font-semibold">
-            ✅ App Installed &amp; Connected
-          </div>
-        ) : (
-          <a
-            href="/api/auth/ghl"
-            className="inline-flex items-center justify-center gap-3 bg-blue-600 border border-blue-600 shadow-[0_4px_14px_rgba(59,130,246,0.3)] px-6 py-4 rounded-xl text-white font-semibold no-underline transition-all duration-200 hover:bg-blue-500 hover:-translate-y-px hover:shadow-[0_6px_20px_rgba(59,130,246,0.4)]"
-          >
-            🔌 Connect with GoHighLevel
-          </a>
-        )}
+        <a
+          href="/api/auth/ghl"
+          className="inline-flex items-center justify-center gap-3 bg-blue-600 border border-blue-600 shadow-[0_4px_14px_rgba(59,130,246,0.3)] px-6 py-4 rounded-xl text-white font-semibold no-underline transition-all duration-200 hover:bg-blue-500 hover:-translate-y-px hover:shadow-[0_6px_20px_rgba(59,130,246,0.4)]"
+        >
+          🔌 Connect with GoHighLevel
+        </a>
       </div>
     </div>
   );
@@ -49,16 +45,7 @@ export default async function HomePage({
   const isAdmin = !!adminKey && key === adminKey;
 
   if (!isAdmin) {
-    let isConnected = false;
-    try {
-      if (process.env.DATABASE_URL) {
-        const count = await prisma.locationProvider.count();
-        isConnected = count > 0;
-      }
-    } catch (err) {
-      console.error("Failed to check connection status:", err);
-    }
-    return <PublicLanding isConnected={isConnected} />;
+    return <PublicLanding />;
   }
 
   // Read basic config from environment variables (safe server-side check)

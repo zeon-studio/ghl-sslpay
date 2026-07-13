@@ -67,8 +67,15 @@ The `/` dashboard (above) is a global, owner-only, all-locations view gated by `
 
 - **`app/dashboard/page.tsx`** — new merchant-facing page. Copies the exact SSO handshake `app/settings/page.tsx` already uses (URL `?sso_token=`/`?token=` first, then `postMessage` handshake with the parent GHL iframe as fallback). Renders a simple transactions table (ID, amount, card type, status, date) for whichever location GHL's SSO token identifies.
 - **`app/api/dashboard/data/route.ts`** — new POST endpoint. Decrypts the SSO token via `decryptSSOToken()` (same as `/api/auth/sso`; `test_sso_token` bypass is dev-only, same `ALLOW_TEST_SSO_TOKEN` guard) to get `locationId`, then queries `Transaction` and `LocationProvider` **filtered by that `locationId` only**. A merchant can never see another location's data because the identity comes from GHL's signed SSO token, never from client input.
-- Not wired into GHL's UI yet: GHL's Custom Payment Provider integration doesn't have a slot for an arbitrary merchant page beyond `settingsUrl`/`paymentsUrl`/`queryUrl`. To surface `/dashboard` inside a sub-account's nav, register it as a **Custom Menu Link** in the GHL Marketplace app settings (Menu Links → add link → URL `https://your-domain.com/dashboard`, opened as an iframe) so GHL passes the SSO token the same way it does for `/settings`.
+- Wired up as GHL's **Custom Page** feature (App Settings → Custom Page — the app gets exactly one slot). GHL embeds it in an iframe and does the `postMessage` `REQUEST_USER_DATA`/`REQUEST_USER_DATA_RESPONSE` handshake; the encrypted token arrives at `event.data.payload`.
 - Deliberately excludes `rawGatewayPayload` and raw webhook logs from the merchant response — those are debugging surfaces for you, not a customer-facing feature.
+
+### Two bugs found getting this working against real GHL (2026-07-13)
+
+1. **`GHL_SSO_KEY` was set to the same value as `GHL_CLIENT_SECRET`.** GHL Marketplace apps have a separate **Shared Secret** (Build → Manage → Secrets → "Shared secret key", distinct from the Client ID/Secret in "Client keys") — that's the actual SSO decryption key. Because `/settings` had only ever been exercised via the `test_sso_token` dev bypass or a URL-passed token, this had never been caught — `/dashboard`'s Custom Page was the first real production SSO decrypt attempt. Symptom was `error:1C800064:Provider routines::bad decrypt` from `decryptSSOToken()` in `lib/ghl/sso.ts`.
+2. **`activeLocation` shape was wrong.** `GHLUserContext.activeLocation` was typed/used as a nested `{ id: string }` object everywhere (`lib/ghl/sso.ts`, `app/api/auth/sso/route.ts`, `app/api/settings/route.ts`, `app/api/dashboard/data/route.ts`, `app/settings/page.tsx`), matching an assumption never verified against real data. Per [GHL's user-context docs](https://marketplace.gohighlevel.com/docs/other/user-context-marketplace-apps), `activeLocation` is actually a **flat location-id string**. Fixed everywhere: `context.activeLocation` directly, no `.id`. The `test_sso_token` mock contexts were updated to match (`activeLocation: "rqLIPNG5ot0rHYaQezOk"` instead of the nested form) so local dev testing matches production shape.
+
+Both bugs applied equally to `/settings`, they just never surfaced there because it was never tested against a real decrypted GHL token until `/dashboard` was.
 
 ---
 

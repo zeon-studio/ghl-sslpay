@@ -26,9 +26,7 @@ export async function POST(request: NextRequest) {
     let context;
     if (token === "test_sso_token" && ALLOW_TEST_SSO_TOKEN) {
       context = {
-        activeLocation: {
-          id: "rqLIPNG5ot0rHYaQezOk",
-        },
+        activeLocation: "rqLIPNG5ot0rHYaQezOk",
         user: {
           name: "Sandbox Tester",
           email: "test@example.com",
@@ -38,7 +36,7 @@ export async function POST(request: NextRequest) {
       context = decryptSSOToken(token);
     }
 
-    const locationId = context.activeLocation?.id;
+    const locationId = context.activeLocation;
 
     if (!locationId) {
       return NextResponse.json(

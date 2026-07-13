@@ -58,7 +58,7 @@ export default function SettingsPage() {
         setLoading(false);
         return;
       }
-      setLocationId(data.context?.activeLocation?.id ?? null);
+      setLocationId(data.context?.activeLocation ?? null);
       setAuthenticated(true);
       if (data.settings) {
         setForm((prev) => ({

@@ -2,13 +2,15 @@ import crypto from "crypto";
 
 const GHL_SSO_KEY = process.env.GHL_SSO_KEY;
 
+// GHL's decrypted user context: activeLocation is a flat location-id string,
+// not a nested { id } object — https://marketplace.gohighlevel.com/docs/other/user-context-marketplace-apps
 export interface GHLUserContext {
   userId: string;
   companyId: string;
-  activeLocation?: {
-    id: string;
-  };
+  activeLocation?: string;
   userRole?: string;
+  role?: string;
+  type?: string;
 }
 
 /**

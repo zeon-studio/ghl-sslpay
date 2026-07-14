@@ -1,5 +1,66 @@
 import { exchangeCode } from "@/lib/ghl/oauth";
+import { prisma } from "@/lib/db/prisma";
+import {
+  connectCustomProvider,
+  createProviderConfig,
+  updateProviderCapabilities,
+} from "@/lib/ghl/client";
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+// GHL drops a location's Custom Provider registration on uninstall. Without
+// this, reinstalling would leave "SSLPay" missing from Payments →
+// Integrations with no way to reach /settings to re-register it manually —
+// so every install/reinstall re-registers the provider immediately,
+// independent of whether the merchant has saved store credentials yet.
+async function registerProviderForLocation(locationId: string) {
+  const existing = await prisma.locationProvider.findUnique({
+    where: { locationId },
+  });
+  if (!existing) return;
+
+  const liveApiKey =
+    existing.liveApiKey || `live_key_${crypto.randomBytes(24).toString("hex")}`;
+  const livePublishableKey =
+    existing.livePublishableKey ||
+    `live_pub_${crypto.randomBytes(24).toString("hex")}`;
+  const testApiKey =
+    existing.testApiKey || `test_key_${crypto.randomBytes(24).toString("hex")}`;
+  const testPublishableKey =
+    existing.testPublishableKey ||
+    `test_pub_${crypto.randomBytes(24).toString("hex")}`;
+
+  if (
+    liveApiKey !== existing.liveApiKey ||
+    testApiKey !== existing.testApiKey
+  ) {
+    await prisma.locationProvider.update({
+      where: { locationId },
+      data: { liveApiKey, livePublishableKey, testApiKey, testPublishableKey },
+    });
+  }
+
+  await createProviderConfig(locationId, {
+    name: "SSLPay",
+    description: "Cards, bKash, Nagad, Rocket",
+    imageUrl: `${APP_URL}/logo.png`,
+    paymentsUrl: `${APP_URL}/pay`,
+    queryUrl: `${APP_URL}/api/payments/query`,
+    supportsSubscriptionSchedule: existing.providerType !== "OneTime",
+    supportsRefund: true,
+    supportsSubscription: existing.providerType !== "OneTime",
+  });
+  await connectCustomProvider(locationId, {
+    live: { apiKey: liveApiKey, publishableKey: livePublishableKey },
+    test: { apiKey: testApiKey, publishableKey: testPublishableKey },
+  });
+  await updateProviderCapabilities(locationId, {
+    supportsRefunds: true,
+    supportsSubscriptionSchedules: existing.providerType !== "OneTime",
+  });
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -58,7 +119,19 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await exchangeCode(code, redirectUri);
+    const result = await exchangeCode(code, redirectUri);
+
+    // Only location-level installs have a provider to register — agency
+    // installs (result has companyId, no locationId) don't.
+    if (result && "locationId" in result) {
+      try {
+        await registerProviderForLocation(result.locationId);
+      } catch (err) {
+        // Don't fail the whole install over this — worst case, saving
+        // settings later re-triggers the same registration.
+        console.error("Provider auto-registration on install failed:", err);
+      }
+    }
 
     // Render a premium success page instructing the user that installation succeeded
     const successResponse = clearOauthCookies(

@@ -225,7 +225,7 @@ function CheckoutPageComponent() {
     if (IS_DEV || isDevQuery) return null;
     // If not returning from gateway and not inside an iframe, set error immediately
     if (!isReturn && !hasPaymentToken && window.parent === window) {
-      return "This payment page must be loaded inside the GoHighLevel checkout iframe.";
+      return "This payment page must be loaded inside your CRM's checkout iframe.";
     }
     return null;
   });
@@ -674,7 +674,7 @@ function CheckoutPageComponent() {
         if (paymentPropsRef.current || polling || completed || error) return;
 
         const timeoutMsg =
-          "GHL did not send payment initiation data. Check funnel Order Form payment settings, product payment mode, and that this location has an active custom provider connection.";
+          "Your CRM did not send payment initiation data. Check funnel Order Form payment settings, product payment mode, and that this location has an active custom provider connection.";
         setError(timeoutMsg);
         setStatusText("Waiting for checkout configuration...");
 

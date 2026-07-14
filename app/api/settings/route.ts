@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Application is not installed in this location. Please reinstall from GHL Marketplace.",
+              "Application is not installed in this location. Please reinstall from your CRM's app marketplace.",
           },
           { status: 404 },
         );

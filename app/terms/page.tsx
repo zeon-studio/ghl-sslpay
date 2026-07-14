@@ -1,21 +1,17 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | GHL SSLPay Gateway",
+  title: "Terms of Service | SSLPay Gateway",
 };
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-slate-100 px-8 py-16 flex flex-col items-center font-sans">
+    <div className="min-h-screen bg-zinc-950 text-slate-100 font-sans flex flex-col">
+      <SiteHeader />
+      <main className="flex-1 flex flex-col items-center px-8 py-16">
       <div className="w-full max-w-3xl">
-        <Link
-          href="/"
-          className="inline-block mb-8 text-sm text-slate-400 hover:text-sky-400 transition-colors"
-        >
-          ← Back to Home
-        </Link>
-
         <h1 className="text-4xl font-extrabold text-sky-400 tracking-tight mb-2">
           Terms of Service
         </h1>
@@ -25,7 +21,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-xl font-semibold text-white mb-3">1. Acceptance of Terms</h2>
             <p>
-              By installing and using GHL SSLPay Gateway (&quot;the App&quot;), you
+              By installing and using SSLPay Gateway (&quot;the App&quot;), you
               agree to be bound by these Terms of Service. If you do not agree, do not
               install or use the App.
             </p>
@@ -34,7 +30,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-xl font-semibold text-white mb-3">2. Description of Service</h2>
             <p>
-              The App connects your GoHighLevel sub-account to SSLCommerz as a Custom
+              The App connects your CRM sub-account to SSLCommerz as a Custom
               Payment Provider, enabling checkout, refunds, and subscription billing
               through SSLCommerz. The App is provided &quot;as is&quot;, without
               warranty of uptime, accuracy, or fitness for any particular purpose.
@@ -74,7 +70,8 @@ export default function TermsPage() {
           <section>
             <h2 className="text-xl font-semibold text-white mb-3">6. Termination</h2>
             <p>
-              You may uninstall the App at any time from the GHL Marketplace. We
+              You may uninstall the App at any time from your CRM&apos;s app
+              marketplace. We
               reserve the right to suspend or terminate access to the App for any
               account found to be in violation of these Terms.
             </p>
@@ -92,6 +89,8 @@ export default function TermsPage() {
           </section>
         </div>
       </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

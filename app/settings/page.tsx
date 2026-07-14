@@ -96,7 +96,7 @@ export default function SettingsPage() {
         setAgencyLocationError(data.agencyLocationError || null);
         setError(
           data.error ||
-            "Open this settings page from a GoHighLevel sub-account/location.",
+            "Open this settings page from your CRM sub-account/location.",
         );
         setLoading(false);
         return;
@@ -152,7 +152,7 @@ export default function SettingsPage() {
     // 2. No URL token — must be in GHL iframe, request via postMessage
     if (window.parent === window) {
       setTimeout(() => {
-        setError("This settings page must be loaded inside the GoHighLevel dashboard.");
+        setError("This settings page must be loaded inside your CRM dashboard.");
         setLoading(false);
       }, 0);
       return;
@@ -230,7 +230,7 @@ export default function SettingsPage() {
         throw new Error(err.error || "Failed to save settings");
       }
 
-      setSuccess("Store settings saved and provider connected to GoHighLevel successfully!");
+      setSuccess("Store settings saved and provider connected successfully!");
       setForm((prev) => ({ ...prev, sslczStorePassword: "", hasPassword: true }));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected error occurred while saving.";
@@ -247,7 +247,7 @@ export default function SettingsPage() {
         <div className="bg-slate-800/45 backdrop-blur-xl border border-white/8 rounded-3xl p-12 max-w-lg w-full shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] animate-slide-up flex flex-col items-center justify-center py-16 text-center">
           <div className="w-12 h-12 border-4 border-white/8 border-l-indigo-500 rounded-full animate-spin mb-6" />
           <h2 className="text-xl font-semibold text-white mb-2">
-            Authenticating with GoHighLevel...
+            Authenticating...
           </h2>
           <p className="text-slate-400 text-sm">
             Please wait while we establish a secure session.
@@ -334,7 +334,7 @@ export default function SettingsPage() {
               {locationName || "SSLCommerz Gateway"}
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
-              GoHighLevel Payment Middleware Settings
+              Payment Middleware Settings
             </p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -523,8 +523,8 @@ export default function SettingsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
               </svg>
               <div>
-                <strong className="text-sky-200">Recurring via GHL Manual Invoice:</strong>
-                <span className="ml-1">For each billing cycle, GHL sends an invoice email to the customer with a payment link. The customer clicks the link and pays through SSLCommerz — no card tokenization or off-session charges required. One-time payments keep working as normal alongside this.</span>
+                <strong className="text-sky-200">Recurring via Manual Invoice:</strong>
+                <span className="ml-1">For each billing cycle, your CRM sends an invoice email to the customer with a payment link. The customer clicks the link and pays through SSLCommerz — no card tokenization or off-session charges required. One-time payments keep working as normal alongside this.</span>
               </div>
             </div>
           )}

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (error) {
     return clearOauthCookies(
       NextResponse.json(
-        { error: `GHL Installation Error: ${error}` },
+        { error: `Installation Error: ${error}` },
         { status: 400 },
       ),
     );
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
       NextResponse.json(
         {
           error:
-            "Invalid OAuth state. Restart the GoHighLevel installation flow.",
+            "Invalid OAuth state. Restart the installation flow from your CRM.",
         },
         { status: 400 },
       ),
@@ -169,10 +169,10 @@ export async function GET(request: NextRequest) {
               </svg>
             </div>
             <h1>Installation Successful!</h1>
-            <p>SSLCommerz is now connected to your GoHighLevel account. One more step to start accepting payments — configure your store credentials:</p>
+            <p>SSLCommerz is now connected to your CRM account. One more step to start accepting payments — configure your store credentials:</p>
             <div class="steps">
               <ol>
-                <li>Close this window and return to GoHighLevel</li>
+                <li>Close this window and return to your CRM dashboard</li>
                 <li>Go to <strong>Payments &rarr; Integrations</strong></li>
                 <li>Find <strong>SSLPay</strong> under Custom Providers</li>
                 <li>Click <strong>Manage</strong> to open Settings</li>
@@ -206,7 +206,7 @@ export async function GET(request: NextRequest) {
         ? err.message
         : "Failed to exchange authorization code";
     const message = rawMessage.includes("invalid_grant")
-      ? "Failed to exchange GoHighLevel authorization code. The code may have expired, already been used, or the redirect URI may not exactly match the one configured in your app. Restart the installation flow from GoHighLevel and confirm the callback URL matches GHL_REDIRECT_URI exactly."
+      ? "Failed to exchange the authorization code. The code may have expired, already been used, or the redirect URI may not exactly match the one configured in your app. Restart the installation flow from your CRM and confirm the callback URL matches the configured redirect URI exactly."
       : rawMessage;
     return clearOauthCookies(
       NextResponse.json(

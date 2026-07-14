@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Open this dashboard from a GoHighLevel sub-account/location.",
+            "Open this dashboard from your CRM sub-account/location.",
         },
         { status: 401 },
       );

@@ -1,21 +1,17 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | GHL SSLPay Gateway",
+  title: "Privacy Policy | SSLPay Gateway",
 };
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-slate-100 px-8 py-16 flex flex-col items-center font-sans">
+    <div className="min-h-screen bg-zinc-950 text-slate-100 font-sans flex flex-col">
+      <SiteHeader />
+      <main className="flex-1 flex flex-col items-center px-8 py-16">
       <div className="w-full max-w-3xl">
-        <Link
-          href="/"
-          className="inline-block mb-8 text-sm text-slate-400 hover:text-sky-400 transition-colors"
-        >
-          ← Back to Home
-        </Link>
-
         <h1 className="text-4xl font-extrabold text-sky-400 tracking-tight mb-2">
           Privacy Policy
         </h1>
@@ -25,10 +21,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-xl font-semibold text-white mb-3">1. Introduction</h2>
             <p>
-              This Privacy Policy explains how GHL SSLPay Gateway (&quot;the App&quot;)
+              This Privacy Policy explains how SSLPay Gateway (&quot;the App&quot;)
               collects, uses, and protects information when you connect it to your
-              GoHighLevel (&quot;GHL&quot;) sub-account as a Custom Payment Provider
-              powered by SSLCommerz.
+              CRM account as a Custom Payment Provider powered by SSLCommerz.
             </p>
           </section>
 
@@ -36,9 +31,9 @@ export default function PrivacyPage() {
             <h2 className="text-xl font-semibold text-white mb-3">2. Information We Collect</h2>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong className="text-white">GHL Account Information:</strong> OAuth
+                <strong className="text-white">CRM Account Information:</strong> OAuth
                 access/refresh tokens and your location ID, obtained when you install
-                the App from the GHL Marketplace.
+                the App from your CRM&apos;s app marketplace.
               </li>
               <li>
                 <strong className="text-white">SSLCommerz Store Credentials:</strong>{" "}
@@ -54,8 +49,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-white">Webhook &amp; API Logs:</strong> Raw
-                request payloads sent by GHL and SSLCommerz, retained for
-                troubleshooting and audit purposes.
+                request payloads sent by your CRM platform and SSLCommerz, retained
+                for troubleshooting and audit purposes.
               </li>
             </ul>
           </section>
@@ -65,7 +60,7 @@ export default function PrivacyPage() {
             <p>
               We use this information solely to operate the payment integration: to
               process checkouts, verify and refund transactions, manage subscriptions,
-              and keep your GHL account and SSLCommerz store in sync.{" "}
+              and keep your CRM account and SSLCommerz store in sync.{" "}
               <strong className="text-white">
                 We do not sell or share your data with third parties for marketing
                 purposes.
@@ -79,7 +74,8 @@ export default function PrivacyPage() {
               Data is stored in a PostgreSQL database. Store passwords are encrypted at
               rest. Access to transaction and account data within the App is
               restricted to the App&apos;s operator. You can revoke the App&apos;s
-              access to your GHL account at any time from the GHL Marketplace.
+              access to your CRM account at any time from your CRM&apos;s app
+              marketplace.
             </p>
           </section>
 
@@ -105,6 +101,8 @@ export default function PrivacyPage() {
           </section>
         </div>
       </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

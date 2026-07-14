@@ -77,7 +77,7 @@ export default function DashboardTabs({
     },
     {
       icon: "🔑",
-      label: "GHL OAuth Setup",
+      label: "CRM OAuth Setup",
       ok: isGhlConfigured,
       value: isGhlConfigured ? "Configured" : "Missing OAuth Credentials",
       desc: "OAuth tokens exchanged and refreshed dynamically using location details.",
@@ -249,7 +249,7 @@ export default function DashboardTabs({
           {/* Connected Locations */}
           <section className="bg-white/2 border border-white/4 rounded-2xl p-8">
             <h2 className="text-2xl font-bold text-white flex items-center gap-3 mt-0 mb-6">
-              <span>🔌</span> Connected GoHighLevel Locations
+              <span>🔌</span> Connected Locations
             </h2>
 
             {connectedLocations.length === 0 ? (
@@ -357,7 +357,7 @@ export default function DashboardTabs({
                           <div className="font-semibold text-white break-all">{tx.tranId}</div>
                           {tx.ghlOrderId && (
                             <div className="text-xs text-slate-500 mt-0.5">
-                              GHL Order: <span className="text-slate-400">{tx.ghlOrderId}</span>
+                              Order: <span className="text-slate-400">{tx.ghlOrderId}</span>
                             </div>
                           )}
                           {tx.valId && (

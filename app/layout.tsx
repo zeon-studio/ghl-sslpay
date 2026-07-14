@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SSLCommerz GoHighLevel Payment Gateway",
+  title: "SSLPay Gateway",
   description:
-    "Secure custom payment provider integration for GoHighLevel and SSLCommerz.",
+    "Secure custom payment provider integration for your CRM platform, powered by SSLCommerz.",
   icons: {
     icon: "/logo.png",
     shortcut: "/logo.png",

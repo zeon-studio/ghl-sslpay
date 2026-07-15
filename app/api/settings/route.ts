@@ -2,6 +2,7 @@ import { encrypt } from "@/lib/crypto/aes";
 import { prisma } from "@/lib/db/prisma";
 import { connectCustomProvider, createProviderConfig, updateProviderCapabilities } from "@/lib/ghl/client";
 import { decryptSSOToken } from "@/lib/ghl/sso";
+import { provisionLocationFromAgency } from "@/lib/ghl/oauth";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -70,6 +71,25 @@ export async function POST(request: NextRequest) {
             testPublishableKey: "",
           },
         });
+      } else if (context.companyId) {
+        // The app may only be installed at the agency level so far — mint a
+        // location-scoped token from the agency token and provision this
+        // location on the fly instead of failing outright.
+        try {
+          existing = await provisionLocationFromAgency(
+            context.companyId,
+            locationId,
+          );
+        } catch (err) {
+          console.error("Failed to provision location from agency token:", err);
+          return NextResponse.json(
+            {
+              error:
+                "Application is not installed in this location. Please reinstall from your CRM's app marketplace.",
+            },
+            { status: 404 },
+          );
+        }
       } else {
         return NextResponse.json(
           {

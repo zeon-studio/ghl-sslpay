@@ -147,6 +147,64 @@ export async function getAgencyAccessToken(companyId: string): Promise<string> {
 }
 
 /**
+ * Mints a location-scoped access token from an agency-level token and
+ * upserts a LocationProvider row for it. Needed because installing the app
+ * at the agency level only creates an AgencyInstallation (Company token) —
+ * no LocationProvider exists for any specific sub-account until this runs,
+ * so opening Settings for a location the merchant hasn't touched yet would
+ * otherwise fail with "Application is not installed in this location."
+ */
+export async function provisionLocationFromAgency(
+  companyId: string,
+  locationId: string,
+) {
+  const agencyToken = await getAgencyAccessToken(companyId);
+
+  const params = new URLSearchParams({ companyId, locationId });
+
+  const response = await fetch(`${GHL_API_BASE_URL}/oauth/locationToken`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${agencyToken}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Version: "2021-07-28",
+    },
+    body: params.toString(),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(
+      `Failed to provision location token for ${locationId}: ${response.status} - ${errText}`,
+    );
+  }
+
+  const data = (await response.json()) as GHLTokenResponse;
+  const expiresAt = new Date(Date.now() + data.expires_in * 1000);
+
+  return await prisma.locationProvider.upsert({
+    where: { locationId },
+    update: {
+      ghlAccessToken: data.access_token,
+      ghlRefreshToken: data.refresh_token,
+      ghlTokenExpiresAt: expiresAt,
+    },
+    create: {
+      locationId,
+      ghlAccessToken: data.access_token,
+      ghlRefreshToken: data.refresh_token,
+      ghlTokenExpiresAt: expiresAt,
+      sslczStoreId: "",
+      sslczStorePasswordEnc: "",
+      liveApiKey: "",
+      livePublishableKey: "",
+      testApiKey: "",
+      testPublishableKey: "",
+    },
+  });
+}
+
+/**
  * Internal helper to exchange a GHL refresh token for a new set of tokens.
  */
 async function refreshAccessToken(

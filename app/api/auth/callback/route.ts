@@ -106,7 +106,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!state || !expectedState || state !== expectedState) {
+  // Only enforce state matching when a state param was actually sent — some
+  // legitimate entry points (GHL's own "Install Link", reinstalling an
+  // already-authorized app) redirect straight here without ever going
+  // through /api/auth/ghl, so no state/cookie pair exists for them. When
+  // state IS present, it means our own initiator was used, so it must match.
+  if (state && (!expectedState || state !== expectedState)) {
     return clearOauthCookies(
       NextResponse.json(
         {

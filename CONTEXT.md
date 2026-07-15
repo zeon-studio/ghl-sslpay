@@ -264,6 +264,14 @@ node scripts/connect-location.js <locationId> <storeId> <storePassword> sandbox
 
 ---
 
+## ⚠️ Incident: migrations never ran on Vercel deploys (2026-07-13)
+
+Switching the Vercel project to a fresh Neon database (`ep-flat-sea-aiqijf7u...`) surfaced that `prisma migrate deploy` was never part of the build pipeline — `package.json`'s `build` script was just `next build`, and `postinstall` only ran `prisma generate` (client codegen, not schema migration). Every table existed in the *old* database only because migrations had been run manually against it at some point; the new database came up completely empty and every query failed (`The table \`public.AgencyInstallation\` does not exist`, then would've failed the same way for every other table).
+
+Fixed: `"build": "prisma migrate deploy && next build"` — runs all pending migrations before every build, idempotent (no-ops if already up to date), so this can't silently recur when switching databases or adding new migrations. Also manually ran `prisma migrate deploy` against the new database to apply all 3 existing migrations and unblock the connected project immediately. Note the new database starts empty — no `LocationProvider`/`Transaction`/etc. rows carried over from the old one, so previously-connected locations need to reinstall and reconfigure settings.
+
+---
+
 ## 🚦 Public Release Checklist
 
 **Blocking — must do before going live:**

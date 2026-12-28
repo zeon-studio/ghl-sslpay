@@ -1,3 +1,4 @@
+import { getAuthorizationClientId } from "@/lib/ghl/oauth-token";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -7,7 +8,7 @@ export async function GET() {
     const redirectUri =
       process.env.GHL_REDIRECT_URI ||
       `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/callback`;
-    const clientId = process.env.GHL_CLIENT_ID;
+    const clientId = getAuthorizationClientId();
 
     if (!clientId) {
       return NextResponse.json(

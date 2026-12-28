@@ -1,4 +1,5 @@
 import { prisma } from "../db/prisma";
+import { requestOAuthToken } from "./oauth-token";
 
 const GHL_CLIENT_ID = process.env.GHL_CLIENT_ID;
 const GHL_CLIENT_SECRET = process.env.GHL_CLIENT_SECRET;
@@ -29,20 +30,10 @@ interface GHLTokenResponse {
 export async function exchangeCode(code: string, redirectUri?: string) {
   const resolvedRedirectUri = redirectUri || GHL_REDIRECT_URI!;
 
-  const params = new URLSearchParams({
-    client_id: GHL_CLIENT_ID!,
-    client_secret: GHL_CLIENT_SECRET!,
+  const response = await requestOAuthToken(`${GHL_API_BASE_URL}/oauth/token`, {
     grant_type: "authorization_code",
     code,
     redirect_uri: resolvedRedirectUri,
-  });
-
-  const response = await fetch(`${GHL_API_BASE_URL}/oauth/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params.toString(),
   });
 
   if (!response.ok) {
@@ -211,19 +202,9 @@ async function refreshAccessToken(
   locationId: string,
   refreshToken: string,
 ): Promise<string> {
-  const params = new URLSearchParams({
-    client_id: GHL_CLIENT_ID!,
-    client_secret: GHL_CLIENT_SECRET!,
+  const response = await requestOAuthToken(`${GHL_API_BASE_URL}/oauth/token`, {
     grant_type: "refresh_token",
     refresh_token: refreshToken,
-  });
-
-  const response = await fetch(`${GHL_API_BASE_URL}/oauth/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params.toString(),
   });
 
   if (!response.ok) {
@@ -252,19 +233,9 @@ async function refreshAgencyAccessToken(
   companyId: string,
   refreshToken: string,
 ): Promise<string> {
-  const params = new URLSearchParams({
-    client_id: GHL_CLIENT_ID!,
-    client_secret: GHL_CLIENT_SECRET!,
+  const response = await requestOAuthToken(`${GHL_API_BASE_URL}/oauth/token`, {
     grant_type: "refresh_token",
     refresh_token: refreshToken,
-  });
-
-  const response = await fetch(`${GHL_API_BASE_URL}/oauth/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params.toString(),
   });
 
   if (!response.ok) {

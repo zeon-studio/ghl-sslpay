@@ -17,6 +17,7 @@
 
 const { Client } = require("pg");
 const crypto = require("crypto");
+const { withVerifiedSsl } = require("../lib/db/connection-url.ts");
 
 require("dotenv").config();
 
@@ -52,8 +53,11 @@ function encrypt(text) {
 async function main() {
   console.log(`\nConnecting location ${locationId} (${sslczEnvironment})...\n`);
 
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL environment variable is not defined");
+  }
   const dbClient = new Client({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: withVerifiedSsl(process.env.DATABASE_URL),
   });
   await dbClient.connect();
 

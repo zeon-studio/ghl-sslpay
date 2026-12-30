@@ -1,12 +1,15 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
 import { PrismaClient } from "@prisma/client";
+import { Pool } from "pg";
+import { withVerifiedSsl } from "./connection-url";
 
-const connectionString = process.env.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL;
 
-if (!connectionString) {
+if (!databaseUrl) {
   throw new Error("DATABASE_URL environment variable is not defined");
 }
+
+const connectionString = withVerifiedSsl(databaseUrl);
 
 type PrismaClientInstance = InstanceType<typeof PrismaClient>;
 

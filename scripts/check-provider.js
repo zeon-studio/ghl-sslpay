@@ -9,6 +9,7 @@
 const { Client } = require("pg");
 const { readFileSync } = require("fs");
 const { join } = require("path");
+const { withVerifiedSsl } = require("../lib/db/connection-url.ts");
 
 // Load .env manually (dotenv not installed)
 const envPath = join(__dirname, "../.env");
@@ -29,7 +30,12 @@ const GHL_BASE = "https://services.leadconnectorhq.com";
 async function main() {
   console.log(`\nChecking GHL provider for location: ${locationId}\n`);
 
-  const dbClient = new Client({ connectionString: process.env.DATABASE_URL });
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL environment variable is not defined");
+  }
+  const dbClient = new Client({
+    connectionString: withVerifiedSsl(process.env.DATABASE_URL),
+  });
   await dbClient.connect();
 
   const res = await dbClient.query(

@@ -223,7 +223,7 @@ export async function GET(request: NextRequest) {
           </div>
         </body>
       </html>`,
-        { headers: { "Content-Type": "text/html" } },
+        { headers: { "Content-Type": "text/html; charset=utf-8" } },
       ),
     );
 

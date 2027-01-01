@@ -16,7 +16,7 @@ export default function SiteFooter() {
         >
           zeonstudiohq@gmail.com
         </a>
-        <span>&copy; 2026 Zeon Studio</span>
+        <span>&copy; 2027 Zeon Studio</span>
       </div>
     </footer>
   );
